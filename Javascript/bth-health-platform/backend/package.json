@@ -13,7 +13,7 @@
   "description": "",
   "dependencies": {
     "axios": "^1.21.1",
-    "express": "^4.22.3",
+    "express": "^5.3.0",
     "jsep": "1.4.0",
     "sqlite3": "^6.0.1"
   },

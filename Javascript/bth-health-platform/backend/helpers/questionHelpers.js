@@ -1,162 +1,59 @@
 // backend/helpers/questionHelpers.js
 
-// Get the database connection from questionRoutes
-const sqlite3 = require("sqlite3").verbose();
 const { db } = require("../db/initdatabase");
+const { evaluateExpression } = require("./expression");
 
-async function generateValues(question_data) {
-  
-  // console.log("Generating values for question:", question_data);
-
-  // Adding a random name to the question text
-  const questionText = addRandomName(question_data.question);
-    
-  // Get the variating values
-  let variatingValues = JSON.parse(question_data.variating_values);
-
-  // If it's still a string, parse again
-  if (typeof variatingValues === "string") {
-    try {
-      variatingValues = JSON.parse(variatingValues);
-    } catch (e) {
-      console.error(`❌ Invalid double-encoded JSON in question ${row.id}`);
-      variatingValues = {};
-    }
+function parseQuestionValues(value) {
+  let parsed = typeof value === "string" ? JSON.parse(value) : value;
+  if (typeof parsed === "string") parsed = JSON.parse(parsed);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Variating values must be a JSON object.");
   }
-  
-  variatingValues = JSON.parse(JSON.stringify(variatingValues));
+  return parsed;
+}
 
-  const { tableData, variables, condition } = parseVariatingValues(variatingValues);
+async function generateValues(question) {
+  const questionText = addRandomName(question.question);
+  const { tableData, variables, condition } = parseVariatingValues(parseQuestionValues(question.variating_values));
   const resolvedData = await fetchTableValues(tableData);
- 
-  // Extract the links for the medicines 
-  const medicineInfo = {};
-  if (resolvedData.medicine) {
-      for (const idx in resolvedData.medicine) {
-          const med = resolvedData.medicine[idx];
-          // med.namn is the name, med.fass_link is the link
-          medicineInfo[med.namn] = med.fass_link;
-      }
-  }
-  // console.log("Medicine info:", medicineInfo);
+  const medicineInfo = Object.fromEntries(
+    Object.values(resolvedData.medicine || {})
+      .filter(medicine => medicine.namn && medicine.fass_link)
+      .map(medicine => [medicine.namn, medicine.fass_link])
+  );
 
-
-  // Extract variable names from the question text
-  const variableMatches = questionText.match(/%%(.*?)%%/g) || [];
-  const uniqueMatches = Array.from(new Set(variableMatches));
-  const variableNames = uniqueMatches.map(m => m.slice(2, -2));
-
-
-  let allVariables = {};
-
-  // Sort the variable names and tables
-  for (const varName of variableNames) {
-  const tableRefRe = /^(\w+)\[(\d+)\]\.(\w+)$/;
-  const varMatch = varName.match(tableRefRe);
-  if (varMatch) {
-          const [, table, idxStr, field] = varMatch;
-          const idx = parseInt(idxStr, 10);
-
-          // grab the resolved value (or mark error)
-          const value =
-          resolvedData?.[table]?.[idx]?.[field] ?? `[ERROR:${table}[${idx}].${field}]`;
-
-          allVariables[varName] = value; // Generate the value here later
-      } else {
-          // simple variable
-          const valList = variables[varName];
-          allVariables[varName] = valList;
-      }
-  }
-
-  // -------------- Extracted all the variables --------------
-
-  for (const variable in allVariables) {
-    const entryData = allVariables[variable];
-    // Check if the entryData is an array and needs generating
-    if (Array.isArray(entryData)){
-        generatedValue = generateFromArray(entryData);
-        // console.log("Generated value for ", variable," (", allVariables[variable] , ") : ", generatedValue);
-        allVariables[variable] = generatedValue;
+  const names = new Set([
+    ...Object.keys(variables),
+    ...Array.from(questionText.matchAll(/%%(.*?)%%/g), match => match[1]),
+    ...(question.answer_formula || "").match(/[\p{L}_][\p{L}\p{N}_]*(?:\[\d+\]\.[\p{L}_][\p{L}\p{N}_]*)?/gu) || [],
+  ]);
+  const sources = {};
+  for (const name of names) {
+    const reference = /^([\p{L}_]+)\[(\d+)\]\.([\p{L}\p{N}_]+)$/u.exec(name);
+    if (reference) {
+      const [, table, index, field] = reference;
+      const row = resolvedData[table]?.[index];
+      if (row && Object.hasOwn(row, field)) Object.defineProperty(sources, name, { value: row[field], enumerable: true });
+    } else if (Object.hasOwn(variables, name)) {
+      Object.defineProperty(sources, name, { value: variables[name], enumerable: true });
     }
-
   }
 
-  // console.log("question_text: ", questionText);
-  // console.log("generatedValues: ", allVariables);
-  // console.log("medicineInfo: ", medicineInfo);
+  let generatedValues;
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    generatedValues = Object.fromEntries(Object.entries(sources).map(([name, value]) => [
+      name, Array.isArray(value) ? generateFromArray(value) : value
+    ]));
+    if (!condition || evaluateExpression(condition, generatedValues)) break;
+  }
 
-  return {
-    question_text: questionText,
-    generatedValues: allVariables,
-    medicineInfo: medicineInfo
-  };
+  return { question_text: questionText, generatedValues, medicineInfo };
 }
 
-// // Helper to safely evaluate math expressions with context
-// function safeEval(expr, context) {
-//   try {
-//     const keys = Object.keys(context);
-//     const values = Object.values(context);
-
-//     const fn = new Function(...keys, `
-//       function round(val, decimals = 0) {
-//         const factor = 10 ** decimals;
-//         return Math.round(val * factor) / factor;
-//       }
-//       return ${expr};
-//     `);
-
-//     return fn(...values);
-//   } catch (err) {
-//     console.error("Error evaluating formula:", expr, err);
-//     return null;
-//   }
-// }
-
-
-/**
- * Calculate the numeric result of a formula like
- *   "medicine[0].dosage / medicine[0].available_dose"
- * given a map of values:
- *   { 'medicine[0].dosage': 10, 'medicine[0].available_dose': 5, ... }
- */
 function calculateAnswer(formula, values) {
-  // console.log("Calculating answer for formula:", formula);
-  // console.log("Using values:", values);
-
-  // 1) Replace every placeholder key in the formula with its numeric value
-  let expr = formula;
-  for (const [key, val] of Object.entries(values)) {
-    const safeKey = escapeForRegExp(key);
-    // word‐boundary around the placeholder so we don't clobber partial names
-    const re = new RegExp(`\\b${safeKey}\\b`, "g");
-    expr = expr.replace(re, val);
-  }
-  // console.log("Evaluable expression:", expr);
-
-  // 2) Evaluate it
-  let result;
-  try {
-    // new Function is a bit safer/cleaner than eval
-    result = new Function(`"use strict"; return (${expr});`)();
-  } catch (e) {
-    console.error("❌ Error evaluating formula:", e, "expr:", expr);
-    return null;
-  }
-  // console.log("Result: ", result);
+  const result = evaluateExpression(formula, values);
+  if (!Number.isFinite(result)) throw new Error("Formula must return a finite number.");
   return result;
-}
-
-// Evaluates a condition string using current values
-function evaluateCondition(condition, values) {
-  condition = condition.replace(/([a-zA-Z_]+)/g, (match) => values[match] ?? match);
-  try {
-    return eval(condition) ? true : false;
-  } catch (error) {
-    console.error("Error evaluating condition:", error);
-    return null;
-  }
 }
 
 /**
@@ -176,7 +73,7 @@ function formatQuestionText(question, generatedValues) {
         // escape the key so that ".", "[", "]" etc. match literally
         const safeKey = escapeForRegExp(key);
         const regex   = new RegExp(`%%${safeKey}%%`, "g");
-        q = q.replace(regex, rawValue);
+        q = q.replace(regex, () => String(rawValue));
     }
     return q;
 }
@@ -188,104 +85,40 @@ function formatFormula(formula) {
 
 // Compares user input to correct value and unit
 function checkAnswer(userAnswer, correctAnswer, correctUnits_obj, formula) {
-  let correctUnits = correctUnits_obj?.accepted_answer;
-
-  let  return_obj = {
+  const result = {
     correct: false,
     formula: formatFormula(formula),
-    message_type: null,
+    message_type: "Fel Svar",
     message: null,
     additional_info: null
   };
-  
-  
-  let precision = 2; // Default precision
-  if (correctUnits_obj?.precision !== null){
-    precision = correctUnits_obj?.precision;
-  }
-
-
-  if (typeof correctUnits === 'string') {
-    try {
-      correctUnits = JSON.parse(correctUnits);
-    } catch (err) {
-      console.error("Error parsing correctUnits:", err);
-      
-      return_obj["message_type"] = "Fel correctUnits format.";  
-      return return_obj;
+  let correctUnits = correctUnits_obj?.accepted_answer;
+  try {
+    if (typeof correctUnits === "string") correctUnits = JSON.parse(correctUnits);
+    if (!Array.isArray(correctUnits) || !correctUnits.every(unit => typeof unit === "string")) {
+      throw new Error("Invalid units");
     }
+  } catch {
+    return { ...result, message_type: "Fel accepted_answers format.", message: "Invalid accepted_answers format." };
   }
 
-  if (!Array.isArray(correctUnits)) {
-    correctUnits = correctUnits != null ? [correctUnits] : [];
+  const match = /^\s*([+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+))\s*(.*?)\s*$/.exec(userAnswer);
+  if (!match) {
+    return { ...result, message_type: "Fel Format", message: "Använd siffror följt av en enhet." };
   }
 
-  const answerPattern = /^\s*([\d\s.,]+)\s*([a-zA-ZÅÄÖåäö.,\-+*()^_!?\d\s\/]*)?\s*$/;
-  const match = userAnswer.match(answerPattern);
-  let userValue = null;
-  let userUnit = null;
-  if (match) {
-    userValue = match[1].replace(',', '.').replace(/\s+/g, '');
-    userUnit = match[2] ? match[2].trim() : "";
-    userValue = parseFloat(userValue);
-
-    
-    userUnit = userUnit.replace(/[^.,\s]/g, ''); // Remove whitespace, comma & dot
-    userUnit = userUnit.toLowerCase(); // Convert to lowercase
-  } 
-  
-  
-  if (userValue === null || isNaN(userValue)) {
-    return_obj["message_type"] = "Fel Format";
-    return_obj["message"] = "Använd siffror följt av en enhet.";
-    return_obj["additional_info"] = "Exempel: '5 kg', '5,4 kg', '5.4kg'";
-    return return_obj;
+  const precision = correctUnits_obj.precision ?? 2;
+  const factor = 10 ** precision;
+  const correctValue = Number(match[1].replace(",", ".")) === Math.round(correctAnswer * factor) / factor;
+  const normalizeUnit = unit => unit.toLowerCase().replace(/\s+/g, "");
+  const correctUnit = correctUnits.length === 0 || correctUnits.some(unit => normalizeUnit(unit) === normalizeUnit(match[2]));
+  if (correctValue && correctUnit) {
+    return { ...result, correct: true, message_type: "Rätt Svar", message: "Rätt Svar!" };
   }
-
-  // Calculate the correct rounded answer
-  const factor = Math.pow(10, precision);
-  const roundedCorrectAnswer = Math.round(correctAnswer * factor) / factor;
-
-  // Check if the user value has the right precision
-  if (userValue === roundedCorrectAnswer) {
-    return_obj["correct"] = true;
-    return_obj["message_type"] = "Rätt Svar";
-    return_obj["message"] = "Rätt värde";
-    return_obj["additional_info"] = `Ditt värde ${userValue}, är korrekt.`;
-  } else {
-    return_obj["message_type"] = "Fel Svar";
-    return_obj["message"] =  "Fel värde";
-    return_obj["additional_info"] = (precision === 0 && userValue % 1 !== 0) ? "Värdet är ett heltal." : `Ditt svar ${userValue}, är inte korrekt.`;
-  }
-
-  console.log("correctUnits: ", correctUnits);
-
-  if (correctUnits.length > 0) {
-    if (!correctUnits.includes(userUnit.trim())) {
-      return_obj["message_type"] = "Fel Svar";
-      if (return_obj["message_type"] === "Fel Svar") {
-        return_obj["message"] += " & Fel Enhet";
-        return_obj["additional_info"] += `\nGodkända enheter: ${correctUnits.join(', ')}`;
-      } else if (return_obj["message_type"] === "Rätt Svar") {
-        return_obj["correct"] = false;
-        return_obj["message"] += "men Fel Enhet";
-        return_obj["additional_info"] = `Godkända enheter: ${correctUnits.join(', ')}`;
-      }
-    } else {
-      if (return_obj["message_type"] === "Fel Svar") {
-        return_obj["message"] += "men Rätt Enhet";
-      } else {
-        return_obj["correct"] = true;
-        return_obj["message"] = "Rätt Svar!";
-        return_obj["additional_info"] = "Rätt värde & Rätt Enhet";
-      }
-    }
-  }
-
-  return return_obj;
+  result.message = !correctValue && !correctUnit ? "Fel värde & Fel Enhet" : correctValue ? "Fel Enhet" : "Fel värde";
+  if (!correctUnit) result.additional_info = `Godkända enheter: ${correctUnits.join(", ")}`;
+  return result;
 }
-
-
 
 // STEP 1: Helper to add name to question text
 function addRandomName(questionText) {
@@ -308,8 +141,8 @@ function addRandomName(questionText) {
 
 // STEP 2: Helper to parse variating_values
 function parseVariatingValues(variatingValues) {
-  const tableData = {};
-  const variables = {};
+  const tableData = Object.create(null);
+  const variables = Object.create(null);
   let condition = null;
 
   for (const key in variatingValues) {
@@ -322,6 +155,9 @@ function parseVariatingValues(variatingValues) {
     const dotParts = key.split(".");
     if (dotParts.length === 2) {
       const [table, field] = dotParts;
+      if (table !== "medicine" || !["id", "namn"].includes(field) || !Array.isArray(valueArray)) {
+        throw new Error("Unsupported question lookup.");
+      }
       if (!tableData[table]) tableData[table] = {};
 
       valueArray.forEach((val, idx) => {
@@ -351,9 +187,9 @@ async function fetchTableValues(tableData) {
         .map(([key, val]) => `${key} = ?`)
         .join(" AND ");
       const values = Object.values(queryFields);
-      const sql = `SELECT * FROM ${table} WHERE ${whereClause} LIMIT 1`;
+      const sql = `SELECT * FROM medicine WHERE ${whereClause} LIMIT 1`;
 
-      const row = await new Promise((resolve) => {
+      let row = await new Promise((resolve) => {
         db.get(sql, values, (err, result) => {
           if (err) {
             console.error(`❌ Error querying ${table}[${index}]`, err.message);
@@ -372,9 +208,7 @@ async function fetchTableValues(tableData) {
                 catch (e) { console.error("⚠️ Failed parsing variating_values:", e); }
             }
             
-            for (const [k, v] of Object.entries(var_values || {})) {
-                row[k] = v;
-            }
+            row = { ...row, ...var_values };
             delete row.variating_values;
         }
         
@@ -411,14 +245,14 @@ function generateFromArray(arr) {
   // all numbers?
   const allNum = arr.every(x => typeof x === "number");
 
-  if (allNum && arr.length === 2 && arr[0] < arr[1]) {
+  if (allNum && arr.length === 2 && arr.every(Number.isInteger) && arr[0] < arr[1]) {
     // integer range
     const [min, max] = arr;
     const low = Math.ceil(min), high = Math.floor(max);
     return Math.floor(Math.random() * (high - low + 1)) + low;
   }
 
-  if (allNum && arr.length === 3 && arr[0] < arr[1] && (arr[1] - arr[0]) > arr[2]) {
+  if (allNum && arr.length === 3 && arr[0] < arr[1] && arr[2] > 0 && arr[1] - arr[0] >= arr[2]) {
     // range with step
     const [min, max, step] = arr;
     const count = Math.floor((max - min) / step) + 1;
@@ -435,6 +269,7 @@ function generateFromArray(arr) {
 
 module.exports = {
   generateValues,
+  parseQuestionValues,
   formatQuestionText,
   checkAnswer,
   calculateAnswer

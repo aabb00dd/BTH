@@ -1,5 +1,5 @@
 const sqlite3 = require("sqlite3").verbose();
-const path = require("path");
+const getDatabasePath = require("./databasePath");
 const tempDb = require("./database_dict.js");
 
 // Ensure the model is loaded to set up the database schema
@@ -12,7 +12,7 @@ let db = null;
 const initializeDatabase = () => {
   if (db) return db;
   
-  const dbPath = path.resolve(__dirname, "question_data.db");
+  const dbPath = getDatabasePath();
   db = new sqlite3.Database(dbPath, (err) => {
     if (err) {
       console.error("Error connecting to database:", err.message);

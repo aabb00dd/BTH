@@ -1,12 +1,11 @@
-# SQL Code – School Project
+# Relational database coursework
 
-Welcome to my GitHub repository for a school project involving SQL! This project includes a set of SQL scripts developed as part of my coursework to practice database design, querying, and data manipulation.
+Three MySQL exercises covering schema design, joins, aggregates, views, functions, procedures, and triggers.
 
-## About the Project
+| Project | Domain |
+| --- | --- |
+| [Bid](Bid/) | Auction items, bidders, bids, and revenue aggregation |
+| [Booking](Booking/) | Vehicle availability, rentals, and booking rules |
+| [Library](Library/) | Borrowing history, due dates, and fine calculation |
 
-The purpose of this project was to learn and demonstrate:
-
-- Designing relational databases
-- Writing SQL queries for data retrieval, insertion, updating, and deletion
-- Using constraints, joins, views, and other database features
-- Understanding normalization and schema design
+Each project separates table definitions and fixture inserts from the query and routine exercises. Run them on a disposable MySQL instance because some exercises modify rows and schema objects.

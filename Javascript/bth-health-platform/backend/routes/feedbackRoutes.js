@@ -9,14 +9,14 @@ const { addFeedback, getAllFeedback, deleteFeedback } = require("../models/feedb
 router.post("/", async (req, res) => {
   const { feedback_text } = req.body;
 
-  if (!feedback_text) {
+  if (typeof feedback_text !== "string" || !feedback_text.trim() || feedback_text.length > 2000) {
     return res
       .status(400)
-      .json({ success: false, message: "Feedback text is required." });
+      .json({ success: false, message: "Feedback must contain between 1 and 2000 characters." });
   }
 
   try {
-    const { id } = await addFeedback(feedback_text);
+    const { id } = await addFeedback(feedback_text.trim());
     return res.status(201).json({
       success: true,
       message: "Feedback mottaget!",
@@ -50,8 +50,8 @@ router.get("/all", async (req, res) => {
  */
 router.delete("/delete/:id", async (req, res) => {
   try {
-    const feedbackId = parseInt(req.params.id, 10);
-    if (!feedbackId) {
+    const feedbackId = Number(req.params.id);
+    if (!Number.isSafeInteger(feedbackId) || feedbackId < 1) {
       return res.status(400).json({ success: false, message: "Invalid feedback ID." });
     }
     const changes = await deleteFeedback(feedbackId);

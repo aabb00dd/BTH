@@ -1,16 +1,12 @@
 const axios = require("axios");
 
-// ----------------------------- Medicine Helper Functions -----------------------------
 async function isValidUrl(url) {
     try {
-        const response = await axios.head(url);
+        const response = await axios.head(url, { timeout: 5000, maxRedirects: 0 });
         return response.status >= 200 && response.status < 300;
-    } catch (error) {
+    } catch {
         return false;
     }
 }
 
-// Export all helper functions
-module.exports = {
-    isValidUrl
-};
+module.exports = { isValidUrl };

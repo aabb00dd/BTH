@@ -3,7 +3,7 @@
 .log-container {
   text-align: center;
   font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  background-image: url('../../public/bild_2.jpeg');
+  background-image: linear-gradient(135deg, #e4ecfc, #f8fafc);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;

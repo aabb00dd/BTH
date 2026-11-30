@@ -1,14 +1,5 @@
 // backend/models/feedbackModel.js
-const sqlite3 = require("sqlite3").verbose();
-const path = require("path");
-const dbPath = path.resolve(__dirname, "../db/question_data.db");
-const db = new sqlite3.Database(dbPath, (err) => {
-  if (err) {
-    console.error("Failed to connect to the database:", err.message);
-  } else {
-    console.log("Connected to the SQLite database (feedbackModel).");
-  }
-});
+const { db } = require("../db/initdatabase");
 
 // Create the feedback table if it doesn't exist
 db.serialize(() => {

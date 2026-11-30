@@ -40,14 +40,14 @@ router.post("/add", async (req, res) => {
             return res.status(400).json({ success: false, message: "Invalid course_code format. Must be two uppercase letters followed by four digits (e.g., CS1001)." });
         }
         if (!await validateQuestionTypes(question_types)) {
-            return res.status(400).json({ success: false, message: "Invalid question_types format or contains non-existent qtype IDs." });
+            return res.status(400).json({ success: false, message: "Invalid question_types format or contains non-existent question types." });
         }
         
         try {
             const result = await addRecord("course", ["course_code", "course_name", "question_types"], [course_code, course_name, question_types]);
             res.status(201).json({ success: true, message: "Record successfully added", id: result.id });
         } catch (err) {
-            if (err.message && err.message.includes("UNIQUE constraint failed")) {
+            if (err.status === 409 || err.message?.includes("UNIQUE constraint failed")) {
                 return res.status(409).json({ success: false, message: "course_code must be unique. The provided value already exists." });
             }
             throw err;
@@ -79,7 +79,7 @@ router.put("/update", async (req, res) => {
             return res.status(400).json({ success: false, message: "Invalid course_code format. Must be two uppercase letters followed by four digits (e.g., CS1001)." });
         }
         if (question_types && !await validateQuestionTypes(question_types)) {
-            return res.status(400).json({ success: false, message: "Invalid question_types format or contains non-existent qtype IDs." });
+            return res.status(400).json({ success: false, message: "Invalid question_types format or contains non-existent question types." });
         }
         
         // Build the updates object with provided fields.

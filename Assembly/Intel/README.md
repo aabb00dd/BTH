@@ -41,3 +41,11 @@ This is a test program that demonstrates the functionality of the buffer I/O rou
 6. Displays a hardcoded number (125)
 7. Shows an end message
 
+## Build and run on x86-64 Linux
+
+```sh
+gcc -no-pie Mprov64.s buffer_io.s -o buffer-io
+printf '1 2 -3 4 5\nhello\n' | ./buffer-io
+```
+
+The example displays the sum `9`. The library uses the System V AMD64 calling convention. The destination passed to `getText` needs room for the requested characters and the terminating byte.

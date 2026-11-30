@@ -1,11 +1,10 @@
 #include "memory_manager.h"
+#include <string.h>
 
 
 // Global variables for memory management
 static char *memory_pool = NULL;        // Pointer to the actual memory space for allocations
-static char *header_pool = NULL;        // Pointer to the space for Block headers
 static Block *free_list = NULL;         // Pointer to the list of free memory blocks
-static size_t memory_pool_size;         // Total size of the memory pool
 static pthread_mutex_t memory_lock;     // Mutex to ensure thread-safe memory operations
 static pthread_mutex_t resize_lock;     // Mutex to ensure thread-safe resize operations
 
@@ -15,7 +14,7 @@ static pthread_mutex_t resize_lock;     // Mutex to ensure thread-safe resize op
  *
  * This function sets up the memory manager by:
  * 1. Initializing mutexes for thread-safe operations
- * 2. Allocating memory for the main memory pool and header pool
+ * 2. Allocating memory for the memory pool and its first block descriptor
  * 3. Setting up the initial free block that spans the entire memory pool
  *
  * @param size The total size of the memory pool to be managed.
@@ -28,18 +27,14 @@ void mem_init(size_t size)
     pthread_mutex_init(&memory_lock, NULL);
     pthread_mutex_init(&resize_lock, NULL);
 
-    memory_pool_size = size;                            // Set the size of the memory pool
-    memory_pool = (char*)malloc(size);                  // Allocate the main memory pool
-    header_pool = (char*)malloc(size * 11);             // Allocate space for Block headers
-
-    // Check if memory allocation failed
-    if (!memory_pool || !header_pool) 
-    {
+    memory_pool = malloc(size);
+    free_list = malloc(sizeof(*free_list));
+    if (!memory_pool || !free_list) {
+        free(memory_pool);
+        free(free_list);
         exit(EXIT_FAILURE);
     }
 
-    // Initialize the free list with a single large block
-    free_list = (Block*)header_pool;           // Initialize free_list to point to the first Block in the header pool
     free_list->size_of_block = size;           // The initial block is as large as the entire pool
     free_list->is_free = 1;                    // Mark the block as free
     free_list->next_block = NULL;              // This is the only block, so no next block
@@ -58,15 +53,15 @@ void mem_init(size_t size)
  *
  * @note Thread-safe operation is ensured using a mutex.
  * @note If size is 0, it returns a pointer to the first free block without actually allocating.
- * @note If the memory pool or header pool is NULL, it returns NULL.
+ * @note If the memory pool is NULL, it returns NULL.
  * @note If no suitable block is found, it returns NULL.
  */
 void* mem_alloc(size_t size) 
 {
     pthread_mutex_lock(&memory_lock);
 
-    // Check if memory pool or header pool is NULL
-    if (!memory_pool || !header_pool)
+    // Check if memory pool is NULL
+    if (!memory_pool)
     {
         pthread_mutex_unlock(&memory_lock);
         return NULL;
@@ -92,8 +87,6 @@ void* mem_alloc(size_t size)
 
     Block *current_block = free_list;                    // Start at the beginning of the free list
     Block *best_fit = NULL;                              // Set the best fit block to NULL
-    Block *prev_best = NULL;                             // Set the previous best fit block to NULL
-    Block *prev_block = NULL;                            // Set the previous block to NULL
 
     while (current_block) 
     {
@@ -104,33 +97,29 @@ void* mem_alloc(size_t size)
             if (!best_fit || current_block->size_of_block < best_fit->size_of_block) 
             {
                 best_fit = current_block;                // Update the best fit to this block
-                prev_best = prev_block;                  // Keep track of the block before the best fit
             }
         }   
-        prev_block = current_block;                     // Update the previous block to be the current block
         current_block = current_block->next_block;      // Move to the next block
     }
 
     // If a suitable block was found
     if (best_fit) 
     {
-        // Check if the block is large enough to split
-        if (best_fit->size_of_block > size + sizeof(Block)) 
-        {
-            // Create a new block from the excess space
-            Block *new_block = (Block*)((char*)best_fit + sizeof(Block)); // The new block starts right after the memory for the best_fit block's header
-            new_block->size_of_block = best_fit->size_of_block - size;    // Set the size of the new block
-            new_block->is_free = 1;                                       // Mark the new block as free
-            new_block->next_block = best_fit->next_block;                 // The new block's next pointer should point to whatever best_fit was pointing to
-            new_block->data = best_fit->data + size;                      // Set the data pointer of the new block, which points to the start of the allocated memory
-            
-            best_fit->size_of_block = size;                               // Adjust the size of the best_fit block to exactly match the requested size
-            best_fit->next_block = new_block;                             // Update best_fit's next pointer to the newly created block
-
-            // If best_fit was at the start of the free list, update free_list to point to the new block
-            if (!prev_best) 
-            {
-                free_list = new_block; 
+        // Round the next block's start up to preserve allocation alignment.
+        const size_t alignment = _Alignof(max_align_t);
+        const size_t padding = (alignment - size % alignment) % alignment;
+        if (best_fit->size_of_block - size > padding) {
+            Block *remainder = malloc(sizeof(*remainder));
+            if (remainder) {
+                const size_t used = size + padding;
+                *remainder = (Block){
+                    .size_of_block = best_fit->size_of_block - used,
+                    .is_free = 1,
+                    .next_block = best_fit->next_block,
+                    .data = (char *)best_fit->data + used,
+                };
+                best_fit->size_of_block = used;
+                best_fit->next_block = remainder;
             }
         }
 
@@ -162,7 +151,7 @@ void mem_free(void* block)
     pthread_mutex_lock(&memory_lock);
 
     // Check for invalid inputs or uninitialized memory manager
-    if (!block || !memory_pool || !header_pool) 
+    if (!block || !memory_pool)
     {
         pthread_mutex_unlock(&memory_lock);
         return;
@@ -185,7 +174,7 @@ void mem_free(void* block)
     }
 
     // If the block to free was not found, unlock the mutex and return
-    if (!block_to_free) 
+    if (!block_to_free || block_to_free->is_free)
     {
         pthread_mutex_unlock(&memory_lock);
         return;
@@ -196,8 +185,10 @@ void mem_free(void* block)
     // Merge with the next block if it's free
     if (block_to_free->next_block && block_to_free->next_block->is_free) 
     {
-        block_to_free->size_of_block += block_to_free->next_block->size_of_block;  // Combine the sizes of current and next block
-        block_to_free->next_block = block_to_free->next_block->next_block;         // Remove the next block from the list
+        Block *next = block_to_free->next_block;
+        block_to_free->size_of_block += next->size_of_block;
+        block_to_free->next_block = next->next_block;
+        free(next);
     }
 
     // Merge with the previous block if it's free
@@ -205,7 +196,7 @@ void mem_free(void* block)
     {
         prev->size_of_block += block_to_free->size_of_block;                      // Combine the sizes of previous and current block
         prev->next_block = block_to_free->next_block;                             // Remove the current block from the list
-        block_to_free = prev;                                                     // The merged block is now represented by the previous block
+        free(block_to_free);
     }
 
     pthread_mutex_unlock(&memory_lock);
@@ -250,33 +241,17 @@ void* mem_resize(void* block, size_t size)
         return NULL;
     }
 
-    Block* old_block = NULL;              // Initialize old_block to NULL
-    Block* current = (Block*)header_pool; // Start at the beginning of the header pool
-
-    // Iterate through all blocks in the header pool
-    while (current < (Block*)(header_pool + memory_pool_size * sizeof(Block))) 
-    {
-        // Check if the current block's data pointer matches the input block
-        if (current->data == block) 
-        {
-            old_block = current; // If the block is found, set old_block to the current block
-            break;
-        }
-        current = (Block*)((char*)current + sizeof(Block)); // Move to the next block in the header pool
+    pthread_mutex_lock(&memory_lock);
+    const Block *old_block = free_list;
+    while (old_block && (old_block->data != block || old_block->is_free)) {
+        old_block = old_block->next_block;
     }
+    const size_t old_size = old_block ? old_block->size_of_block : 0;
+    pthread_mutex_unlock(&memory_lock);
 
-    // If the block wasn't found, return NULL
-    if (!old_block) 
-    {
+    if (old_size == 0 || old_size >= size) {
         pthread_mutex_unlock(&resize_lock);
-        return NULL;
-    }
-
-    // If the current block is large enough, no need to resize
-    if (old_block->size_of_block >= size) 
-    {
-        pthread_mutex_unlock(&resize_lock);
-        return block;
+        return old_size ? block : NULL;
     }
 
     // Allocate a new block with the requested size
@@ -285,7 +260,7 @@ void* mem_resize(void* block, size_t size)
     // If allocation was successful, copy data and free the old block
     if (new_block) 
     {
-        memcpy(new_block, block, old_block->size_of_block); 
+        memcpy(new_block, block, old_size);
         mem_free(block);                                  
     }
     
@@ -298,24 +273,22 @@ void* mem_resize(void* block, size_t size)
  * @brief Deinitializes the memory manager.
  *
  * This function cleans up all resources used by the memory manager:
- * 1. Frees the memory pool and header pool
+ * 1. Frees the memory pool and block descriptors
  * 2. Resets all global variables
  * 3. Destroys the mutexes used for thread-safe operations
  *
  * @note After this function is called, the memory manager should not be used anymore
  *       without re-initialization.
  */
-void mem_deinit() 
+void mem_deinit(void)
 {
-    // Free the memory pool and header pool
-    free(memory_pool); 
-    free(header_pool);
-
-    // Reset all global variables
-    memory_pool = NULL; 
-    header_pool = NULL; 
-    free_list = NULL;   
-    memory_pool_size = 0;
+    while (free_list) {
+        Block *next = free_list->next_block;
+        free(free_list);
+        free_list = next;
+    }
+    free(memory_pool);
+    memory_pool = NULL;
 
     // Destroy the mutexes
     pthread_mutex_destroy(&memory_lock); 

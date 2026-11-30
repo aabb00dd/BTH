@@ -15,3 +15,7 @@ The symbol table enables the compiler to:
 - Generate a **symbol table visualization** (`table.dot`).
 
 It is tightly integrated with the AST (`Node`) and used during both symbol collection and semantic analysis.
+
+## Build
+
+The checked-in parser and scanner can be compiled with `g++ -std=c++17 main.cc parser.tab.cc lex.yy.c semantic_analysis.cc symbol_table.cc -o semantic-check`. Run the program on MiniJava source through standard input. See the [symbol-table diagram](table.pdf), [syntax tree](tree.pdf), and [semantic-analysis notes](semantic-analysis-notes.md) for coursework examples.

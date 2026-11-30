@@ -20,7 +20,7 @@ const router = require("../../../backend/routes/medicineRoutes");
 
 // Mock the model functions and axios
 const { addRecord } = require("../../../backend/models/questionModel");
-jest.mock("../../../backend/models/questionModel");
+jest.mock("../../../backend/models/questionModel", () => ({ addRecord: jest.fn() }));
 
 // PROBLEM WITH AXIOS IMPORT
 const axios = require("axios");
@@ -145,7 +145,7 @@ describe("POST /course/add", () => {
     // Ensure addRecord was called with correct args
     expect(addRecord).toHaveBeenCalledWith(
       "medicine",
-      ["name", "fass_link", "styrkor_doser"],
+      ["namn", "fass_link", "variating_values"],
       [
         "TestMedicine",
         expect.stringContaining("https://www.fass.se/?userType=0"),
@@ -200,10 +200,3 @@ describe("POST /course/add", () => {
     });
   });
 });
-
-const { closeDB } = require("../../../backend/models/questionModel");
-
-const sqlite3 = require("sqlite3");
-sqlite3.Database.prototype.close = function(callback) {
-  if (callback) callback();
-};

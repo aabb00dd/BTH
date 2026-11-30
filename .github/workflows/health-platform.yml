@@ -1,0 +1,36 @@
+name: BTH Health Platform
+
+on:
+  push:
+    paths:
+      - 'Javascript/bth-health-platform/**'
+      - '.github/workflows/health-platform.yml'
+  pull_request:
+    paths:
+      - 'Javascript/bth-health-platform/**'
+      - '.github/workflows/health-platform.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Javascript/bth-health-platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            Javascript/bth-health-platform/backend/package-lock.json
+            Javascript/bth-health-platform/frontend/package-lock.json
+      - run: npm --prefix backend ci
+      - run: npm --prefix frontend ci
+      - run: npm --prefix backend test -- --runInBand
+      - run: npm --prefix frontend run lint
+      - run: npm --prefix frontend test
+      - run: npm --prefix frontend run build

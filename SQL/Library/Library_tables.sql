@@ -14,11 +14,11 @@ CREATE TABLE Student (
 );
 
 INSERT INTO Student (StNum, FName, LName, Age, Telephone, Email, Addres) VALUES
-('DA2G93D', 'Lars', 'Andersson', 26, '07-71793336', 'kivaba3175@ineedsa.com', 'Stackekärr 121, Dyltabruk'),
-('K88ZP8O', 'Anna', 'Nilsson', 25, '07-79156016', 'veter22@aosdeag.com', 'Mogata Sjöhagen 60, Bullaren'),
-('W6T5WZG', 'Anders', 'Johansson', 29, '07-72240308', 'slabody@iaintel.com', 'Fuglie 80, Umeå'),
-('PTQY0BQ', 'Maria', 'Karlsson', 27, '07-77038419', 'anzhelagrechka@distraplo.com', 'Orrspelsv 130, Lycksele'),
-('F62FDT84', 'Mikael', 'Mountain', 26, '07-74215021', 'marusiam85@epubd.site', 'Sandviken 57, Dyltabruk');
+('DA2G93D', 'Given1', 'Example1', 26, '000-0000000', 'training-01@example.invalid', 'Sample address 1'),
+('K88ZP8O', 'Given2', 'Example2', 25, '000-0000000', 'training-02@example.invalid', 'Sample address 2'),
+('W6T5WZG', 'Given3', 'Example3', 29, '000-0000000', 'training-03@example.invalid', 'Sample address 3'),
+('PTQY0BQ', 'Given4', 'Example4', 27, '000-0000000', 'training-04@example.invalid', 'Sample address 4'),
+('F62FDT84', 'Given5', 'Example5', 26, '000-0000000', 'training-05@example.invalid', 'Sample address 5');
 
 
 CREATE TABLE Book (

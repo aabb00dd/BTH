@@ -1,773 +1,194 @@
-// questionRoutes.test.js
-const request = require("../../../backend/node_modules/supertest");
-const express = require("../../../backend/node_modules/express");
+const request = require("supertest");
+const express = require("express");
 
-// Import the router to test
-const router = require('../../../backend/routes/questionRoutes');
-
-// ----------------------
-// Mock dependencies
-// ----------------------
-jest.mock('../../../backend/models/questionModel', () => ({
-  addRecord: jest.fn(),
-  getTable: jest.fn(),
-  getRecordWhere: jest.fn(),
-  getRecordById: jest.fn()
+jest.mock("../../../backend/models/questionModel", () => ({
+  addRecord: jest.fn(), getTable: jest.fn(), getRecordById: jest.fn(), updateRecord: jest.fn(),
+}));
+jest.mock("../../../backend/db/initdatabase", () => ({
+  db: { get: jest.fn(), all: jest.fn() },
 }));
 
-jest.mock('../../../backend/helpers/questionHelpers', () => ({
-  generateValues: jest.fn(),
-  formatQuestionText: jest.requireActual('../../../backend/helpers/questionHelpers').formatQuestionText,
-  checkAnswer: jest.requireActual('../../../backend/helpers/questionHelpers').checkAnswer
-}));
-
-// We'll also override getRandomElement from routeHelpers to control randomness
-const routeHelpers = require('../../../backend/helpers/routeHelpers');
-routeHelpers.getRandomElement = jest.fn();
-
-// Import the mocked models and helpers for use in tests
-const questionModel = require('../../../backend/models/questionModel');
-const questionHelpers = require('../../../backend/helpers/questionHelpers');
-
-// Setup Express app for testing
+const { db } = require("../../../backend/db/initdatabase");
+const model = require("../../../backend/models/questionModel");
+const router = require("../../../backend/routes/questionRoutes");
 const app = express();
 app.use(express.json());
-app.use('/question', router);
+app.use("/question", router);
 
-describe("Exhaustive tests for POST /question/add", () => {
-  beforeEach(() => {
-    jest.resetAllMocks();
-  });
+const basicQuestion = {
+  question: "What is %%a%% + %%b%%?",
+  answer_unit_id: 1,
+  answer_formula: "a+b",
+  variating_values: { a: [1], b: [2] },
+  course_codes: ["test"],
+  question_type_id: 1,
+};
+const unit = { ascii_name: "kg", accepted_answer: '["kg"]', precision: 2 };
+const requestRandom = query => request(app).get("/question/random").query(query || { course_code: "TEST" });
 
-  test("should return 400 if missing required fields", async () => {
-    const res = await request(app).post('/question/add').send({});
+function storedQuestion(overrides = {}) {
+  return {
+    ...basicQuestion, id: 1, hints: "[]", course_codes: '["TEST"]',
+    variating_values: JSON.stringify(basicQuestion.variating_values), ...overrides,
+  };
+}
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  model.addRecord.mockResolvedValue({ id: 1 });
+  model.getRecordById.mockResolvedValue(unit);
+  db.get.mockImplementation((sql, params, callback) => callback(null, { num_questions: 1 }));
+  db.all.mockImplementation((sql, params, callback) => callback(null, [storedQuestion()]));
+});
+
+describe("POST /question/add", () => {
+  test.each([
+    [{}, /Missing required fields/],
+    [{ ...basicQuestion, answer_unit_id: -1 }, /positive integers/],
+    [{ ...basicQuestion, variating_values: "[]" }, /JSON object/],
+    [{ ...basicQuestion, answer_formula: "round(a)" }, /valid arithmetic formula/],
+    [{ ...basicQuestion, course_codes: [17] }, /array of strings/],
+  ])("rejects invalid input", async (payload, message) => {
+    const res = await request(app).post("/question/add").send(payload);
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
-    expect(res.body.message).toMatch(/Missing required fields/);
+    expect(res.body.message).toMatch(message);
+    expect(model.addRecord).not.toHaveBeenCalled();
   });
 
-  test("should return 400 if answer_unit_id or question_type_id are invalid", async () => {
-    const payload = {
-      question: "Test question?",
-      answer_unit_id: -1, // Invalid
-      answer_formula: "1+1",
-      variating_values: JSON.stringify([]),
-      course_code: "test",
-      question_type_id: 1
-    };
-    const res = await request(app).post('/question/add').send(payload);
-    expect(res.status).toBe(400);
-    expect(res.body.success).toBe(false);
-    expect(res.body.message).toMatch(/Invalid answer_unit_id or question_type_id format/);
-  });
-
-  test("should return 400 if variating_values is not a valid JSON array", async () => {
-    const payload = {
-      question: "Test question?",
-      answer_unit_id: 1,
-      answer_formula: "1+1",
-      // Although this is valid JSON, it is not an array.
-      variating_values: JSON.stringify({ not: "an array" }),
-      course_code: "test",
-      question_type_id: 1
-    };
-    const res = await request(app).post('/question/add').send(payload);
-    expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/variating_values must be a valid JSON array/);
-  });
-
-  test("should convert course_code to uppercase before adding", async () => {
-    questionModel.addRecord.mockResolvedValue({ id: 2 });
-    const payload = {
-      question: "Test question?",
-      answer_unit_id: 1,
-      answer_formula: "1+1",
-      variating_values: JSON.stringify([]),
-      course_code: "lowercase",
-      question_type_id: 1
-    };
-    await request(app).post('/question/add').send(payload);
-    // Verify that addRecord was called with an uppercase course_code.
-    expect(questionModel.addRecord).toHaveBeenCalledWith(
-      "question_data",
-      ["question", "answer_unit_id", "answer_formula", "variating_values", "course_code", "question_type_id"],
-      expect.arrayContaining(["Test question?", 1, "1+1", JSON.stringify([]), "LOWERCASE", 1])
-    );
-  });
-
-  test("should handle FOREIGN KEY constraint failure error", async () => {
-    questionModel.addRecord.mockRejectedValue({ message: "FOREIGN KEY constraint failed" });
-    const payload = {
-      question: "Test question?",
-      answer_unit_id: 99, // Non-existing
-      answer_formula: "1+1",
-      variating_values: JSON.stringify([]),
-      course_code: "TEST",
-      question_type_id: 99
-    };
-    const res = await request(app).post('/question/add').send(payload);
-    expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/Invalid foreign key reference/);
-  });
-
-  test("should handle generic database errors during add", async () => {
-    questionModel.addRecord.mockRejectedValue({ message: "Some DB error", status: 500 });
-    const payload = {
-      question: "Test question?",
-      answer_unit_id: 1,
-      answer_formula: "1+1",
-      variating_values: JSON.stringify([]),
-      course_code: "TEST",
-      question_type_id: 1
-    };
-    const res = await request(app).post('/question/add').send(payload);
-    expect(res.status).toBe(500);
-    expect(res.body.message).toMatch(/Some DB error/);
-  });
-
-  test("should add a question successfully", async () => {
-    questionModel.addRecord.mockResolvedValue({ id: 1 });
-    const payload = {
-      question: "Test question?",
-      answer_unit_id: 1,
-      answer_formula: "1+1",
-      variating_values: JSON.stringify([]),
-      course_code: "test",
-      question_type_id: 1
-    };
-    const res = await request(app).post('/question/add').send(payload);
+  test("normalizes course codes and persists the template without replacing placeholders", async () => {
+    const res = await request(app).post("/question/add").send(basicQuestion);
     expect(res.status).toBe(201);
-    expect(res.body.success).toBe(true);
-    expect(res.body.id).toBe(1);
-  });
-
-  test("should resolve placeholders correctly in question text", async () => {
-    // Mock the database query
-    questionModel.getTable.mockResolvedValue([
-      { id: 1, namn: "Morfin", variating_values: '{"dosage": [15, 10], "available_dose": [10], "injektions_styrka": [10], "dos": [10]}', fass_link: "https://example.com/morfin" },
-      { id: 2, namn: "Digoxin", variating_values: '{"tablet_dose": [0.25, 0.13], "dosage": [0.25], "available_dose": [0.25]}', fass_link: "https://example.com/digoxin" }
-    ]);
-
-    // Mock the generateValues function
-    questionHelpers.generateValues.mockResolvedValue({
-      age: 10,
-      weight: 30,
-      'medicine[0]': 'Morfin',
-      'medicine[0].dosage': 15
-    });
-
-    const payload = {
-      question: "Patienten är %%age%% år gammal och väger %%weight%% kg. Pasienten har fått recept på %%medicine[0]%% med dosering %%medicine[0].dosage%% mg.",
-      variating_values: JSON.stringify({
-        medicine: ["Morfin", "Digoxin"],
-        age: [3, 14],
-        weight: "formula(child_weight(age))"
-      }),
-      answer_unit_id: 1,
-      answer_formula: "1+1",
-      course_code: ["test"],
-      question_type_id: 1
-    };
-
-    const res = await request(app).post('/question/add').send(payload);
-
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(questionHelpers.generateValues).toHaveBeenCalledWith(
-      payload.question,
-      JSON.parse(payload.variating_values),
-      expect.any(Array)
-    );
-    expect(questionModel.addRecord).toHaveBeenCalledWith(
-      expect.objectContaining({
-        question: "Patienten är 10 år gammal och väger 30 kg. Pasienten har fått recept på Morfin med dosering 15 mg.",
-        answer_unit_id: 1,
-        answer_formula: "1+1",
-        variating_values: payload.variating_values,
-        course_codes: JSON.stringify(["test"]),
-        question_type_id: 1
-      })
+    expect(res.body).toEqual({ success: true, id: 1, message: "Question successfully added" });
+    expect(model.addRecord).toHaveBeenCalledWith(
+      "question_data",
+      ["question", "answer_unit_id", "answer_formula", "variating_values", "course_codes", "question_type_id", "hints"],
+      [basicQuestion.question, 1, "a+b", '{"a":[1],"b":[2]}', ["TEST"], 1, []],
     );
   });
 
-  test("should handle complex medicine dosing calculations", async () => {
-    // Mock the database query with real medicine data
-    questionModel.getTable.mockResolvedValue([
-      { id: 1, namn: "Morfin", variating_values: '{"dosage": [15, 10], "available_dose": [10], "injektions_styrka": [10], "dos": [10]}', fass_link: "https://www.fass.se/LIF/product?userType=0&nplId=20131019000027" },
-      { id: 2, namn: "Dalacin", variating_values: '{"available_dose": [150], "ampul_mangd": [4, 2], "ordinerad_mangd_infusion": [600], "antal_dostillfallen": [3], "dosage": [20]}' }
-    ]);
-
-    // Mock the generateValues function
-    questionHelpers.generateValues.mockResolvedValue({
-      'medicine[0].namn': 'Dalacin',
-      'medicine[0].dosage': 20,
-      'medicine[0].available_dose': 150,
-      'medicine[0].ampul_mangd': 4,
-      'medicine[0].ordinerad_mangd_infusion': 600,
-      'medicine[0].antal_dostillfallen': 3
-    });
-
-    const payload = {
-      question: "Läkaren har ordinerat %%medicine[0].namn%% %%medicine[0].dosage%% mg x %%medicine[0].antal_dostillfallen%% subcutant. Tillgängligt: %%medicine[0].namn%% %%medicine[0].available_dose%% mg/ml. Hur många ml motsvarar en enkeldos?",
-      variating_values: JSON.stringify({
-        "medicine.namn": ["Dalacin"],
-        "antal_dostillfallen": [3],
-        "condition": "medicine[0].dosage >= medicine[0].available_dose"
-      }),
-      answer_unit_id: 3,
-      answer_formula: "dosage / available_dose",
-      course_code: ["KM1423"],
-      question_type_id: 2
-    };
-
-    const res = await request(app).post('/question/add').send(payload);
-
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(questionHelpers.generateValues).toHaveBeenCalledWith(
-      payload.question,
-      JSON.parse(payload.variating_values),
-      expect.any(Array)
-    );
-    expect(questionModel.addRecord).toHaveBeenCalledWith(
-      expect.objectContaining({
-        question: "Läkaren har ordinerat Dalacin 20 mg x 3 subcutant. Tillgängligt: Dalacin 150 mg/ml. Hur många ml motsvarar en enkeldos?",
-        answer_unit_id: 3,
-        answer_formula: "dosage / available_dose",
-        variating_values: payload.variating_values,
-        course_codes: JSON.stringify(["KM1423"]),
-        question_type_id: 2
-      })
-    );
-  });
-
-  test("should handle insulin calculations with units", async () => {
-    // Mock the database query with insulin data
-    questionModel.getTable.mockResolvedValue([
-      { id: 6, namn: "Novorapid", variating_values: '{"dosage": [0.04, 0.5, 0.01], "available_dose": [100]}' }
-    ]);
-
-    // Mock the generateValues function
-    questionHelpers.generateValues.mockResolvedValue({
-      'medicine[0].namn': 'Novorapid',
-      'medicine[0].dosage': 0.5,
-      'medicine[0].available_dose': 100
-    });
-
-    const payload = {
-      question: "En patient är ordinerad %%medicine[0].namn%% %%medicine[0].dosage%% ml injektionsvätska insulin med styrkan %%medicine[0].available_dose%% E/ml. Hur många E motsvarar detta?",
-      variating_values: JSON.stringify({
-        "medicine.namn": ["Novorapid"],
-        "dosage": [0.5],
-        "available_dose": [100]
-      }),
-      answer_unit_id: 6,
-      answer_formula: "dosage * available_dose",
-      course_code: ["KM1424"],
-      question_type_id: 2
-    };
-
-    const res = await request(app).post('/question/add').send(payload);
-
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(questionHelpers.generateValues).toHaveBeenCalledWith(
-      payload.question,
-      JSON.parse(payload.variating_values),
-      expect.any(Array)
-    );
-    expect(questionModel.addRecord).toHaveBeenCalledWith(
-      expect.objectContaining({
-        question: "En patient är ordinerad Novorapid 0.5 ml injektionsvätska insulin med styrkan 100 E/ml. Hur många E motsvarar detta?",
-        answer_unit_id: 6,
-        answer_formula: "dosage * available_dose",
-        variating_values: payload.variating_values,
-        course_codes: JSON.stringify(["KM1424"]),
-        question_type_id: 2
-      })
-    );
-  });
-
-  test("should handle weight calculations with formulas", async () => {
-    // Mock the database query with formula data
-    questionModel.getTable.mockResolvedValue([
-      { id: 1, namn: "Morfin", variating_values: '{"dosage": [15, 10], "available_dose": [10], "injektions_styrka": [10], "dos": [10]}', fass_link: "https://www.fass.se/LIF/product?userType=0&nplId=20131019000027" }
-    ]);
-
-    // Mock the generateValues function
-    questionHelpers.generateValues.mockResolvedValue({
-      age: 5,
-      weight: 20,
-      'medicine[0].namn': 'Morfin',
-      'medicine[0].dosage': 15,
-      'medicine[0].available_dose': 10
-    });
-
-    const payload = {
-      question: "En barnpatient är %%age%% år gammal och väger %%weight%% kg. Pasienten är ordinerad %%medicine[0].namn%% %%medicine[0].dosage%% mg x 3 subcutant. Tillgängligt: %%medicine[0].namn%% %%medicine[0].available_dose%% mg/ml. Hur många ml motsvarar en enkeldos?",
-      variating_values: JSON.stringify({
-        "age": [3, 7],
-        "weight": "formula(child_weight(age))",
-        "medicine.namn": ["Morfin"],
-        "condition": "medicine[0].dosage >= medicine[0].available_dose"
-      }),
-      answer_unit_id: 3,
-      answer_formula: "dosage / available_dose",
-      course_code: ["KM1425"],
-      question_type_id: 2
-    };
-
-    const res = await request(app).post('/question/add').send(payload);
-
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(questionHelpers.generateValues).toHaveBeenCalledWith(
-      payload.question,
-      JSON.parse(payload.variating_values),
-      expect.any(Array)
-    );
-    expect(questionModel.addRecord).toHaveBeenCalledWith(
-      expect.objectContaining({
-        question: "En barnpatient är 5 år gammal och väger 20 kg. Pasienten är ordinerad Morfin 15 mg x 3 subcutant. Tillgängligt: Morfin 10 mg/ml. Hur många ml motsvarar en enkeldos?",
-        answer_unit_id: 3,
-        answer_formula: "dosage / available_dose",
-        variating_values: payload.variating_values,
-        course_codes: JSON.stringify(["KM1425"]),
-        question_type_id: 2
-      })
-    );
+  test.each([
+    [{ status: 400, message: "Foreign key constraint failed." }, 400, "Foreign key constraint failed."],
+    [{ status: 500, message: "Database unavailable." }, 500, "Error processing question."],
+  ])("returns an appropriate response for a model error", async (error, status, message) => {
+    model.addRecord.mockRejectedValue(error);
+    const res = await request(app).post("/question/add").send(basicQuestion);
+    expect(res.status).toBe(status);
+    expect(res.body).toEqual({ success: false, message });
   });
 });
 
-describe("Question Type Tests", () => {
-  // Test case for infusion calculations
-  test("should handle infusion calculations with weight", async () => {
-    // Mock the database query with medicine data
-    questionModel.getTable.mockResolvedValue([
-      { id: 8, namn: "Paracetamol", variating_values: '{"infusions_styrka": [10], "dos": [10]}' }
-    ]);
-
-    // Mock the generateValues function
-    questionHelpers.generateValues.mockResolvedValue({
-      'medicine[0].namn': 'Paracetamol',
-      'medicine[0].infusions_styrka': 10,
-      'medicine[0].dos': 10,
-      weight: 50
-    });
-
-    const payload = {
-      question: "Patienten är ordinerad infusion %%medicine[0].namn%%. Tillgängligt finns %%medicine[0].namn%% infusionsvätska, lösning %%medicine[0].infusions_styrka%% mg/ml. Patientens vikt är %%weight%% kg och ska därför få %%medicine[0].dos%% mg/kg.",
-      variating_values: JSON.stringify({
-        "medicine.namn": ["Paracetamol"],
-        "weight": [10, 50]
-      }),
-      answer_unit_id: 4,
-      answer_formula: "medicine[0].dos * weight",
-      course_code: ["KM1423"],
-      question_type_id: 2
-    };
-
-    const res = await request(app).post('/question/add').send(payload);
-
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(questionHelpers.generateValues).toHaveBeenCalledWith(
-      payload.question,
-      JSON.parse(payload.variating_values),
-      expect.any(Array)
-    );
-    expect(questionModel.addRecord).toHaveBeenCalledWith(
-      expect.objectContaining({
-        question: "Patienten är ordinerad infusion Paracetamol. Tillgängligt finns Paracetamol infusionsvätska, lösning 10 mg/ml. Patientens vikt är 50 kg och ska därför få 10 mg/kg.",
-        answer_unit_id: 4,
-        answer_formula: "medicine[0].dos * weight",
-        variating_values: payload.variating_values,
-        course_codes: JSON.stringify(["KM1423"]),
-        question_type_id: 2
-      })
-    );
-  });
-
-  // Test case for nebulizer calculations
-  test("should handle nebulizer dose calculations", async () => {
-    // Mock the database query with medicine data
-    questionModel.getTable.mockResolvedValue([
-      { id: 11, namn: "Ventoline", variating_values: '{"styrka": [5, 2], "ordinerad_mangd_nebulisator": [0.5, 2, 0.5]}' }
-    ]);
-
-    // Mock the generateValues function
-    questionHelpers.generateValues.mockResolvedValue({
-      'medicine[0].namn': 'Ventoline',
-      'medicine[0].styrka': 5,
-      'medicine[0].ordinerad_mangd_nebulisator': 0.5
-    });
-
-    const payload = {
-      question: "%%namn%% har kronisk bronkobstruktion och ordineras inhalation med %%medicine[0].namn%%. %%medicine[0].namn%% är ett bronkdilaterande medel vid astma och KOL som ges via nebulisator. Tillgängligt preparat: %%medicine[0].namn%%, lösning för nebulisator %%medicine[0].styrka%% mg/ml. Hur många mg erhåller %%namn%% om %%medicine[0].ordinerad_mangd_nebulisator%% ml %%medicine[0].namn%% ordineras?",
-      variating_values: JSON.stringify({
-        "medicine.namn": ["Ventoline"]
-      }),
-      answer_unit_id: 4,
-      answer_formula: "medicine[0].styrka * medicine[0].ordinerad_mangd_nebulisator",
-      course_code: ["KM1423"],
-      question_type_id: 2
-    };
-
-    const res = await request(app).post('/question/add').send(payload);
-
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(questionHelpers.generateValues).toHaveBeenCalledWith(
-      payload.question,
-      JSON.parse(payload.variating_values),
-      expect.any(Array)
-    );
-    expect(questionModel.addRecord).toHaveBeenCalledWith(
-      expect.objectContaining({
-        question: "Patienten har kronisk bronkobstruktion och ordineras inhalation med Ventoline. Ventoline är ett bronkdilaterande medel vid astma och KOL som ges via nebulisator. Tillgängligt preparat: Ventoline, lösning för nebulisator 5 mg/ml. Hur många mg erhåller patienten om 0.5 ml Ventoline ordineras?",
-        answer_unit_id: 4,
-        answer_formula: "medicine[0].styrka * medicine[0].ordinerad_mangd_nebulisator",
-        variating_values: payload.variating_values,
-        course_codes: JSON.stringify(["KM1423"]),
-        question_type_id: 2
-      })
-    );
-  });
-
-  // Test case for intramuscular injection calculations
-  test("should handle intramuscular injection calculations", async () => {
-    // Mock the database query with medicine data
-    questionModel.getTable.mockResolvedValue([
-      { id: 1, namn: "Morfin", variating_values: '{"dosage": [15, 10], "available_dose": [10], "injektions_styrka": [10], "dos": [10]}' }
-    ]);
-
-    // Mock the generateValues function
-    questionHelpers.generateValues.mockResolvedValue({
-      'medicine[0].namn': 'Morfin',
-      'medicine[0].injektions_styrka': 10,
-      'medicine[0].dos': 10,
-      antal: 3
-    });
-
-    const payload = {
-      question: "Läkaren har ordinerat intramuskulär injektion %%medicine[0].namn%% %%medicine[0].injektions_styrka%% mg x %%antal%%. Tillgängligt finns %%medicine[0].namn%% injektionsvätska %%medicine[0].dos%% mg/ml.",
-      variating_values: JSON.stringify({
-        "medicine.namn": ["Morfin"],
-        "antal": [1, 3]
-      }),
-      answer_unit_id: 3,
-      answer_formula: "medicine[0].injektions_styrka / medicine[0].dos",
-      course_code: ["KM1423"],
-      question_type_id: 2
-    };
-
-    const res = await request(app).post('/question/add').send(payload);
-
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(questionHelpers.generateValues).toHaveBeenCalledWith(
-      payload.question,
-      JSON.parse(payload.variating_values),
-      expect.any(Array)
-    );
-    expect(questionModel.addRecord).toHaveBeenCalledWith(
-      expect.objectContaining({
-        question: "Läkaren har ordinerat intramuskulär injektion Morfin 10 mg x 3. Tillgängligt finns Morfin injektionsvätska 10 mg/ml.",
-        answer_unit_id: 3,
-        answer_formula: "medicine[0].injektions_styrka / medicine[0].dos",
-        variating_values: payload.variating_values,
-        course_codes: JSON.stringify(["KM1423"]),
-        question_type_id: 2
-      })
-    );
-  });
-
-  // Test case for postoperative infection treatment
-  test("should handle postoperative infection treatment calculations", async () => {
-    // Mock the database query with medicine data
-    questionModel.getTable.mockResolvedValue([
-      { id: 8, namn: "Dalacin", variating_values: '{"available_dose": [150], "ampul_mangd": [4, 2], "ordinerad_mangd_infusion": [600], "antal_dostillfallen": [3], "dosage": [20]}' }
-    ]);
-
-    // Mock the generateValues function
-    questionHelpers.generateValues.mockResolvedValue({
-      'medicine[0].namn': 'Dalacin',
-      'medicine[0].ordinerad_mangd_infusion': 600,
-      'medicine[0].available_dose': 150,
-      'medicine[0].ampul_mangd': 4,
-      'medicine[0].antal_dostillfallen': 3
-    });
-
-    const payload = {
-      question: "En patient har en postoperativ sårinfektion. Pasienten ordineras infusion %%medicine[0].namn%% %%medicine[0].ordinerad_mangd_infusion%% mg x %%medicine[0].antal_dostillfallen%% . I medicinskåpet finner du injektionsvätska %%medicine[0].namn%% %%medicine[0].available_dose%% mg/ml med %%medicine[0].ampul_mangd%% ml i varje ampull.",
-      variating_values: JSON.stringify({
-        "medicine.namn": ["Dalacin"]
-      }),
-      answer_unit_id: 8,
-      answer_formula: "ordinerad_mangd / (medicine[0].available_dose * medicine[0].ampul_mangd)",
-      course_code: ["KM1423"],
-      question_type_id: 2
-    };
-
-    const res = await request(app).post('/question/add').send(payload);
-
-    expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(questionHelpers.generateValues).toHaveBeenCalledWith(
-      payload.question,
-      JSON.parse(payload.variating_values),
-      expect.any(Array)
-    );
-    expect(questionModel.addRecord).toHaveBeenCalledWith(
-      expect.objectContaining({
-        question: "En patient har en postoperativ sårinfektion. Pasienten ordineras infusion Dalacin 600 mg x 3 . I medicinskåpet finner du injektionsvätska Dalacin 150 mg/ml med 4 ml i varje ampull.",
-        answer_unit_id: 8,
-        answer_formula: "ordinerad_mangd / (medicine[0].available_dose * medicine[0].ampul_mangd)",
-        variating_values: payload.variating_values,
-        course_codes: JSON.stringify(["KM1423"]),
-        question_type_id: 2
-      })
-    );
-  });
-});
-
-describe("Exhaustive tests for GET /question/random", () => {
-  beforeEach(() => {
-    jest.resetAllMocks();
-  });
-
-  test("should return 400 if course_code is missing", async () => {
-    const res = await request(app).get('/question/random');
-    expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/A course code must be provided/);
-  });
-
-  test("should return 404 if no questions found", async () => {
-    questionModel.getRecordWhere.mockResolvedValue([]);
-    const res = await request(app).get('/question/random').query({ course_code: "TEST" });
+describe("GET /question/random", () => {
+  test("requires a course code, validates count and rejects unknown courses", async () => {
+    expect((await requestRandom({})).status).toBe(400);
+    expect((await requestRandom({ course_code: "TEST", count: "1.5" })).status).toBe(400);
+    db.get.mockImplementation((sql, params, callback) => callback(null, undefined));
+    const res = await requestRandom();
     expect(res.status).toBe(404);
-    expect(res.body.message).toMatch(/No questions found/);
+    expect(res.body.message).toContain('Course with code "TEST"');
   });
 
-  test("should return 500 if variating_values is invalid JSON", async () => {
-    const fakeQuestion = {
-      id: 1,
-      question: "What is %%a%%?",
-      variating_values: "invalid-json", // Will cause JSON.parse error
-      answer_formula: "a",
-      answer_unit_id: 1,
-      course_code: "TEST",
-      question_type_id: 1
-    };
-    questionModel.getRecordWhere.mockResolvedValue([fakeQuestion]);
-    const res = await request(app).get('/question/random').query({ course_code: "TEST" });
-    expect(res.status).toBe(500);
-    expect(res.body.message).toMatch(/Invalid variating_values format/);
+  test("returns 404 if the course has no matching questions", async () => {
+    db.all.mockImplementation((sql, params, callback) => callback(null, []));
+    const res = await requestRandom();
+    expect(res.status).toBe(404);
+    expect(res.body.message).toBe("No questions found.");
   });
 
-  test("should return 500 if generated values are missing required keys", async () => {
-    const fakeQuestion = {
-      id: 1,
-      question: "What is %%a%% + %%b%%?",
-      variating_values: JSON.stringify({ a: [1, 1], b: [2, 2] }),
-      answer_formula: "a+b",
-      answer_unit_id: 1,
-      course_code: "TEST",
-      question_type_id: 1
-    };
-    questionModel.getRecordWhere.mockResolvedValue([fakeQuestion]);
-    questionModel.getTable.mockResolvedValue([]); // Assume no medicine data
-    routeHelpers.getRandomElement.mockReturnValue(fakeQuestion);
-    // Simulate generatedValues missing the key 'b'
-    questionHelpers.generateValues.mockReturnValue({ a: 1 });
-    const res = await request(app).get('/question/random').query({ course_code: "TEST" });
-    expect(res.status).toBe(500);
-    expect(res.body.message).toMatch(/Missing required values for formula/);
-  });
-
-  test("should return 500 if answer_formula is missing required variables", async () => {
-    const fakeQuestion = {
-      id: 1,
-      question: "What is %%a%% + %%b%%?",
-      variating_values: JSON.stringify({ a: [1, 1], b: [2, 2] }),
-      answer_formula: "a+b+c", // 'c' is not provided by generatedValues
-      answer_unit_id: 1,
-      course_code: "TEST",
-      question_type_id: 1
-    };
-    questionModel.getRecordWhere.mockResolvedValue([fakeQuestion]);
-    questionModel.getTable.mockResolvedValue([]);
-    routeHelpers.getRandomElement.mockReturnValue(fakeQuestion);
-    questionHelpers.generateValues.mockReturnValue({ a: 1, b: 2 });
-    const res = await request(app).get('/question/random').query({ course_code: "TEST" });
-    expect(res.status).toBe(500);
-    expect(res.body.message).toMatch(/Missing required values for formula: c/);
-  });
-
-  test("should return 500 if formula substitution results in invalid format", async () => {
-    const fakeQuestion = {
-      id: 1,
-      question: "What is %%a%% + %%b%%?",
-      variating_values: JSON.stringify({ a: [1, 1], b: [2, 2] }),
-      answer_formula: "a+b", // With non-numeric substitution, the result may be invalid
-      answer_unit_id: 1,
-      course_code: "TEST",
-      question_type_id: 1
-    };
-    questionModel.getRecordWhere.mockResolvedValue([fakeQuestion]);
-    questionModel.getTable.mockResolvedValue([]);
-    routeHelpers.getRandomElement.mockReturnValue(fakeQuestion);
-    // Simulate generatedValues with a non-numeric value for b
-    questionHelpers.generateValues.mockReturnValue({ a: 1, b: "xyz" });
-    const res = await request(app).get('/question/random').query({ course_code: "TEST" });
-    expect(res.status).toBe(500);
-    expect(res.body.message).toMatch(/Invalid formula format/);
-  });
-
-  test("should return 500 if error evaluating the formula", async () => {
-    const fakeQuestion = {
-      id: 1,
-      question: "What is %%a%% + %%b%%?",
-      variating_values: JSON.stringify({ a: [1, 1], b: [2, 2] }),
-      answer_formula: "a++b", // Invalid syntax
-      answer_unit_id: 1,
-      course_code: "TEST",
-      question_type_id: 1
-    };
-    questionModel.getRecordWhere.mockResolvedValue([fakeQuestion]);
-    questionModel.getTable.mockResolvedValue([]);
-    routeHelpers.getRandomElement.mockReturnValue(fakeQuestion);
-    questionHelpers.generateValues.mockReturnValue({ a: 1, b: 2 });
-    const res = await request(app).get('/question/random').query({ course_code: "TEST" });
-    expect(res.status).toBe(500);
-    expect(res.body.message).toMatch(/Error evaluating formula/);
-  });
-
-  test("should return 500 if getRecordById for units fails", async () => {
-    const fakeQuestion = {
-      id: 1,
-      question: "What is %%a%%?",
-      variating_values: JSON.stringify({ a: [1, 1] }),
-      answer_formula: "a",
-      answer_unit_id: 1,
-      course_code: "TEST",
-      question_type_id: 1
-    };
-    questionModel.getRecordWhere.mockResolvedValue([fakeQuestion]);
-    questionModel.getTable.mockResolvedValue([]);
-    routeHelpers.getRandomElement.mockReturnValue(fakeQuestion);
-    questionHelpers.generateValues.mockReturnValue({ a: 1 });
-    // Simulate failure in fetching the unit record.
-    questionModel.getRecordById.mockRejectedValue({ message: "Unit not found", status: 404 });
-    const res = await request(app).get('/question/random').query({ course_code: "TEST" });
-    expect(res.status).toBe(500);
-    expect(res.body.message).toMatch(/Error retrieving question/);
-  });
-
-  test("should return a processed question successfully", async () => {
-    // Create a fake question record.
-    const fakeQuestion = {
-      id: 1,
-      question: "What is %%a%% + %%b%%?",
-      variating_values: JSON.stringify({ a: [1, 1], b: [2, 2] }),
-      answer_formula: "a+b",
-      answer_unit_id: 1,
-      course_code: "TEST",
-      question_type_id: 1
-    };
-
-    questionModel.getRecordWhere.mockResolvedValue([fakeQuestion]);
-    questionModel.getTable.mockResolvedValue([]); // Assume no medicine data needed
-    routeHelpers.getRandomElement.mockReturnValue(fakeQuestion);
-    // Mock generateValues to return predictable values.
-    questionHelpers.generateValues.mockReturnValue({ a: 1, b: 2 });
-    // Mock getRecordById to return a fake unit record.
-    questionModel.getRecordById.mockResolvedValue({
-      id: 1,
-      ascii_name: "kg",
-      accepted_answer: JSON.stringify(["kg"])
-    });
-
-    const res = await request(app).get('/question/random').query({ course_code: "TEST" });
+  test.each([
+    ["addition", "a+b", { a: [1], b: [2] }, 3],
+    ["dose conversion", "a/b", { a: [15], b: [5] }, 3],
+    ["multiplication", "a*b", { a: [4], b: [2] }, 8],
+    ["weighted formula", "a*b/10", { a: [20], b: [5] }, 10],
+    ["infusion formula", "(a*b)/2", { a: [20], b: [3] }, 30],
+    ["fractional quantities", "a*b", { a: [2], b: [0.5] }, 1],
+    ["division", "a/b", { a: [12], b: [2] }, 6],
+    ["combined quantities", "a/(b*2)", { a: [12], b: [2] }, 3],
+  ])("generates values and computes the result for %s", async (name, formula, values, expected) => {
+    db.all.mockImplementation((sql, params, callback) => callback(null, [
+      storedQuestion({ answer_formula: formula, variating_values: JSON.stringify(values) }),
+    ]));
+    const res = await requestRandom({ course_code: "test" });
     expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data).toBeDefined();
-    expect(res.body.data.computed_answer).toBe(3);
-    expect(res.body.data.question).toBe("What is 1 + 2?");
+    expect(res.body).toMatchObject({
+      success: true,
+      data: [{
+        id: 1, computed_answer: expected, answer_units: unit,
+        question: `What is ${values.a[0]} + ${values.b[0]}?`,
+      }],
+    });
+    expect(db.all).toHaveBeenCalledWith(expect.stringContaining("json_each"), ["TEST", 1], expect.any(Function));
+  });
+
+  test.each([
+    { variating_values: "invalid-json" },
+    { variating_values: '{"a":[1]}' },
+    { answer_formula: "a+b+c" },
+    { variating_values: '{"a":[1],"b":["xyz"]}' },
+    { answer_formula: "a++b" },
+    { answer_formula: "a/(b-b)" },
+  ])("returns a generic server error for invalid stored question data", async overrides => {
+    db.all.mockImplementation((sql, params, callback) => callback(null, [storedQuestion(overrides)]));
+    const res = await requestRandom();
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ success: false, message: "Error processing question." });
+  });
+
+  test("returns a server error if a stored question references a missing unit", async () => {
+    model.getRecordById.mockRejectedValue({ message: "Unit not found", status: 404 });
+    const res = await requestRandom();
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ success: false, message: "Error processing question." });
   });
 });
 
-describe("Exhaustive tests for POST /question/check-answer", () => {
-  test("should return 400 if required fields are missing", async () => {
-    const res = await request(app).post('/question/check-answer').send({});
+describe("POST /question/check-answer", () => {
+  const { issuePracticeToken } = require("../../../backend/helpers/practiceToken");
+  const reference = { questionId: 1, courseCode: "TEST", correctAnswer: 5.5, correctUnit: unit, formula: "5.5" };
+  const practice_token = issuePracticeToken(reference);
+
+  test("rejects missing input and malformed units without logging an attempt", async () => {
+    expect((await request(app).post("/question/check-answer").send({})).status).toBe(400);
+    const res = await request(app).post("/question/check-answer").send({
+      answer: "5.5 kg", practice_token: issuePracticeToken({ ...reference, correctUnit: { accepted_answer: "not-json" } }),
+    });
     expect(res.status).toBe(400);
-    expect(res.body.correct).toBe(false);
-    expect(res.body.message).toMatch(/Missing required fields/);
+    expect(res.body.message).toBe("Invalid accepted_answers format.");
+    expect(model.addRecord).not.toHaveBeenCalled();
   });
 
-  test("should return 500 if correctUnit JSON is invalid", async () => {
-    const payload = {
-      answer: "5.5 kg",
-      correctAnswer: 5.5,
-      correctUnit: "not-a-json", // Invalid JSON
-      formula: "5.5"
-    };
-    const res = await request(app).post('/question/check-answer').send(payload);
-    expect(res.status).toBe(500);
-    expect(res.body.message).toMatch(/Invalid accepted_answers format/);
+  test("rejects an invalid practice token", async () => {
+    const res = await request(app).post("/question/check-answer").send({ answer: "5.5 kg", practice_token: "invalid" });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe("Invalid or expired practice question.");
+    expect(model.addRecord).not.toHaveBeenCalled();
   });
 
-  test("should return correct result for a valid answer", async () => {
-    const payload = {
-      answer: "5.5 kg",
-      correctAnswer: 5.5,
-      correctUnit: JSON.stringify(["kg"]),
-      formula: "5.5"
-    };
-    const res = await request(app).post('/question/check-answer').send(payload);
+  test.each([
+    ["5,5 KG", true, "Rätt Svar!"],
+    ["5.556 kg", false, "Fel värde"],
+    ["5.5", false, "Fel Enhet"],
+    ["5.5 lb", false, "Fel Enhet"],
+  ])("grades %s and records the result", async (answer, correct, message) => {
+    const res = await request(app).post("/question/check-answer").send({ practice_token, answer });
     expect(res.status).toBe(200);
-    expect(res.body.correct).toBe(true);
-    expect(res.body.message).toBe("Correct!");
+    expect(res.body).toMatchObject({ correct, message });
+    expect(model.addRecord).toHaveBeenCalledWith(
+      "answer_history", ["question_id", "correct", "course_code"], [1, correct ? 1 : -1, "TEST"]
+    );
   });
+});
 
-  test("should return incorrect result if numeric value does not match after rounding", async () => {
-    const payload = {
-      answer: "5.556 kg", // Rounds to 5.56
-      correctAnswer: 5.55,
-      correctUnit: JSON.stringify(["kg"]),
-      formula: "5.555"
-    };
-    const res = await request(app).post('/question/check-answer').send(payload);
-    expect(res.status).toBe(200);
-    expect(res.body.correct).toBe(false);
-    expect(res.body.message).toMatch(/Incorrect answer/);
-  });
+test("loads a question for editing with parsed fields", async () => {
+  model.getRecordById.mockResolvedValue(storedQuestion());
+  const res = await request(app).get("/question/questions/1");
+  expect(res.status).toBe(200);
+  expect(res.body).toMatchObject({ hints: [], course_codes: ["TEST"], variating_values: { a: [1], b: [2] } });
+});
 
-  test("should return incorrect result if the unit is missing", async () => {
-    const payload = {
-      answer: "5.5", // missing unit
-      correctAnswer: 5.5,
-      correctUnit: JSON.stringify(["kg"]),
-      formula: "5.5"
-    };
-    const res = await request(app).post('/question/check-answer').send(payload);
-    // Expect a failure because unit is missing
-    expect(res.status).toBe(200);
-    expect(res.body.correct).toBe(false);
-    expect(res.body.message).toMatch(/unit/); // Adjust depending on your error message
-  });
-  
-  test("should return incorrect result if the wrong unit is provided", async () => {
-    const payload = {
-      answer: "5.5 lb", // wrong unit
-      correctAnswer: 5.5,
-      correctUnit: JSON.stringify(["kg"]),
-      formula: "5.5"
-    };
-    const res = await request(app).post('/question/check-answer').send(payload);
-    // Expect a failure because the unit doesn't match the expected "kg"
-    expect(res.status).toBe(200);
-    expect(res.body.correct).toBe(false);
-    expect(res.body.message).toMatch(/unit/); // Adjust based on the actual error text you'll implement
-  });
+test("does not report success when the question update fails", async () => {
+  model.updateRecord.mockRejectedValue({ status: 404, message: "Record not found" });
+  const res = await request(app).put("/question/questions/1").send(basicQuestion);
+  expect(res.status).toBe(404);
+  expect(res.body).toEqual({ success: false, message: "Record not found" });
 });

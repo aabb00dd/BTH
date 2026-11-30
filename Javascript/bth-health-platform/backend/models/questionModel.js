@@ -145,7 +145,7 @@ const addRecord = (table, columns, values) => {
 
             // Update num_questions after adding a question
             if (table === "question_data") {
-                updateNumQuestions();
+                updateNumQuestions().catch(error => console.error("Question count update failed:", error));
             }
 
             resolve({ id: this.lastID });
@@ -221,6 +221,9 @@ const updateRecord = (table, id, updates) => {
         db.run(sql, values, function (err) {
             if (err) return reject({ message: "Database error", status: 500 });
             if (this.changes === 0) return reject({ message: "Record not found", status: 404 });
+            if (table === "question_data") {
+                updateNumQuestions().catch(error => console.error("Question count update failed:", error));
+            }
             resolve({ message: "Record updated" });
         });
     });
@@ -240,10 +243,21 @@ const deleteRecord = (table, column, val) => {
 
             // Update num_questions after deleting a question
             if (table === "question_data") {
-                updateNumQuestions();
+                updateNumQuestions().catch(error => console.error("Question count update failed:", error));
             }
 
             resolve({ message: `Deleted ${this.changes} record(s).` });
+        });
+    });
+};
+
+const updateRecordByKey = (table, column, value, updates) => {
+    return new Promise((resolve, reject) => {
+        const assignments = Object.keys(updates).map(key => `${key} = ?`).join(", ");
+        db.run(`UPDATE ${table} SET ${assignments} WHERE ${column} = ?`, [...Object.values(updates), value], function (error) {
+            if (error) return reject(handleInsertError(error));
+            if (!this.changes) return reject({ status: 404, message: "Record not found" });
+            resolve({ message: "Record updated" });
         });
     });
 };
@@ -255,6 +269,7 @@ module.exports = {
     getRecordById,
     getRecordWhere,
     updateRecord,
+    updateRecordByKey,
     deleteRecord,
     updateNumQuestions
 };

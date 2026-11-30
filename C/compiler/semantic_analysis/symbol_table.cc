@@ -177,7 +177,7 @@ void Scope::generate_symbol_tree(int &count, std::ostream *outStream) {
 }
 void Scope::print_symbol_tree() {
     std::ofstream outStream;
-    char* filename = "table.dot";
+    const char* filename = "table.dot";
     outStream.open(filename);
 
     int count = 0;

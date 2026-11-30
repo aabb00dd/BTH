@@ -26,3 +26,7 @@ This project is a simplified file system simulation implemented in C++, built on
 - **Blocks:** Fixed-size disk blocks (`BLOCK_SIZE`)
 - **FAT Table:** Tracks free, allocated, and EOF blocks
 - **Root Directory:** Block 0 is always the root directory
+
+## Build and try the shell
+
+Run `g++ -std=c++17 *.cpp -o filesystem` in this directory. Start `./filesystem` in a scratch directory to create a disposable `diskfile.bin`. Use `format`, `ls`, and `quit` for a basic check. `format` clears the simulated disk.

@@ -28,25 +28,17 @@ LEFT JOIN
 ON 
     bid.itemNumber = item.itemNumber 
 GROUP BY 
-    item.name;
+    item.itemNumber, item.name;
 
 -- Create a view that shows each active bidding with the columns items number and current highest bid
 
-CREATE VIEW active_biddings AS
-SELECT 
-    item.itemNumber AS item_number, 
-    MAX(bid.bid) AS highest_bid
-FROM 
-    bid 
-INNER JOIN 
-    item 
-ON 
-    bid.itemNumber = item.itemNumber 
-WHERE 
-    bid.acceptedBid IS NULL 
-    AND bid.bidDate > CURDATE() 
-GROUP BY 
-    item.itemNumber;
+CREATE OR REPLACE VIEW active_biddings AS
+SELECT item.itemNumber AS item_number, MAX(bid.bid) AS highest_bid
+FROM item
+LEFT JOIN bid ON bid.itemNumber = item.itemNumber
+WHERE item.acceptedBid IS NULL AND item.lastBidDate >= CURRENT_DATE
+GROUP BY item.itemNumber;
+
 
 -- Anders has a greedy view on auctions. If someone places a bid on an item on its end date, the end date should be moved forward by one day. 
 -- Solve this with the help of a trigger on the Bid table.
@@ -57,10 +49,10 @@ CREATE TRIGGER update_end_date
 AFTER INSERT ON bid
 FOR EACH ROW
 BEGIN
-    IF NEW.bidDate = (SELECT endDate FROM item WHERE itemNumber = NEW.itemNumber) THEN
+    IF NEW.bidDate = (SELECT lastBidDate FROM item WHERE itemNumber = NEW.itemNumber) THEN
         UPDATE item 
-        SET endDate = ADDDATE(endDate, 1) 
-        WHERE itemNumber = NEW.itemNumber;
+        SET lastBidDate = ADDDATE(lastBidDate, 1)
+        WHERE itemNumber = NEW.itemNumber AND acceptedBid IS NULL;
     END IF;
 END$$
 DELIMITER ;

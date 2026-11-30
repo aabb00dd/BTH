@@ -12,7 +12,6 @@ MSc Engineering coursework in AI and Machine Learning at Blekinge Institute of T
 | [BTH Health Platform](Javascript/bth-health-platform/) | React, Vite, Express, SQLite | A local app that generates and grades practice questions. Verification passed 149 backend tests, 2 frontend tests, and an API integration smoke check. |
 | [Bayesian CPI forecasting](R/bayesian-cpi-forecasting-argentina/) | R, brms, Stan | Linear and spline trends with posterior predictive diagnostics and a five-quarter uncertainty forecast. |
 
-[<img src="Python/machine-learning/wine-quality/docs/images/holdout-accuracy.png" alt="Red wine holdout accuracy was 70.3 percent without SMOTE and 66.9 percent with SMOTE on the same split" width="520">](Python/machine-learning/wine-quality/)
 
 ## Project directory
 

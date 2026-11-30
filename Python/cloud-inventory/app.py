@@ -108,7 +108,10 @@ def image_search():
         for item in response:
             if not isinstance(item, dict):
                 continue
-            for translation in item.get("translations") or []:
+            translations = item.get("translations")
+            if not isinstance(translations, list):
+                continue
+            for translation in translations:
                 if isinstance(translation, dict) and isinstance(translation.get("text"), str):
                     translated = translation["text"].strip().casefold()
                     if translated:

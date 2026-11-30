@@ -1,11 +1,6 @@
-# Intel and ARM Assembly Code - School Project
+# Assembly coursework
 
-Welcome to my GitHub repository for a school projects where I developed code for both **Intel (x86)** and **ARM** architectures. This project showcases basic programs written in assembly language for each platform, created as part of a computer architecture and systems programming course.
+- [x86-64](Intel/) implements buffered terminal input, signed integer conversion, and output using the System V calling convention.
+- [ARM Cortex-A9](ARM/) contains peripheral exercises for the teaching board, including display control and UART output.
 
-## About the Project
-
-The goal of this project was to learn and demonstrate:
-
-- Low-level programming on different architectures
-- Understanding CPU instruction sets
-- Writing efficient and functional assembly code
+The x86-64 example runs on Linux. The ARM programs require the board or an appropriate simulator.

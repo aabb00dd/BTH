@@ -15,3 +15,7 @@ This is a school project developed for the **Programming in C** course. The proj
 - Thread-safe via `pthread_mutex_t`
 - Internal linked list structure to manage memory blocks
 - Edge-case handling (e.g., allocation size 0, invalid free)
+
+## Build
+
+Compile the allocator and list sources on a POSIX system with `cc -std=c17 -Wall -Wextra -pthread -c memory_manager.c linked_list.c`. Link them with a caller that includes [memory_manager.h](memory_manager.h). Initialize the pool before use and deinitialize it after all callers have finished. The allocator uses best-fit selection, aligned block splitting, and coalescing.

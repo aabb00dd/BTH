@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+</head>
+<body>
+  <main>
+    <h1>{{ title }}</h1>
+    <p><a href="{{ url_for('unique') }}">View stock totals</a></p>
+    <form action="{{ url_for('search') }}">
+      <label for="query">Product name</label>
+      <input id="query" name="query" type="search" required>
+      <button>Search inventory</button>
+    </form>
+    <form action="{{ url_for('image_search') }}">
+      <label for="image-url">HTTPS image URL</label>
+      <input id="image-url" name="image-url" type="url" required>
+      <button>Find products by image</button>
+    </form>
+    {% if products is not none %}
+      {% if products %}
+        <table>
+          <thead><tr><th scope="col">Product</th><th scope="col">Stock</th></tr></thead>
+          <tbody>{% for product in products %}<tr><td>{{ product.name }}</td><td>{{ product.stock }}</td></tr>{% endfor %}</tbody>
+        </table>
+      {% else %}
+        <p>No matching products.</p>
+      {% endif %}
+    {% endif %}
+  </main>
+</body>
+</html>

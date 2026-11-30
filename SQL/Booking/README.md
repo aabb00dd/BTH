@@ -61,3 +61,8 @@ The database consists of the following tables:
 ### Triggers
 - Add a column to track the number of times a customer has booked a car.
 - Implement a trigger to update this column after each successful booking.
+
+
+## Run the SQL
+
+Use the MySQL command-line client on a disposable database instance. Load [Booking_tables.sql](Booking_tables.sql) first, then execute sections of [Booking_code.sql](Booking_code.sql) in order. Some coursework statements mutate rows or create routines and triggers. Use a fresh fixture when repeating those examples.

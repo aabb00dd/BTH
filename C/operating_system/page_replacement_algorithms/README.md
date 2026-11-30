@@ -50,3 +50,7 @@ Replaces the page that **will not be used for the longest time in the future**.
 **Functionality:**
 - Loads all memory references into an array.
 - On each fault, determines which page will be used farthest into the future.
+
+## Run a trace
+
+On a POSIX system, run `cc -std=c17 fifo.c -o fifo` and `./fifo 4 4096 mp3d.mem` from this folder. The arguments select the number of frames, page size in bytes, and reference trace. Compile [lru.c](lru.c) and [optimal.c](optimal.c) the same way to compare fault counts with identical inputs.

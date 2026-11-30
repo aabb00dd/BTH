@@ -80,3 +80,7 @@ Results indicate explosive CPI growth consistent with historical hyperinflation 
 - Bayesian spline models better capture nonlinear dynamics
 - Uncertainty grows rapidly in high-inflation regimes
 - Bayesian forecasting provides transparent uncertainty quantification
+
+## Reproduce the analysis
+
+Run `Rscript project.R` from this directory after installing AER, dplyr, ggplot2, brms, bayesplot, posterior, and the C++ toolchain required by the Stan backend. The script loads the quarterly CPI series from AER. A [CSV copy](Dataset/ArgentinaCPI.csv) and [coursework report](Report.pdf) are included for inspection.

@@ -56,3 +56,5 @@ l2:
 	call	outImage
 	popq	%rax
 	ret
+
+.section .note.GNU-stack,"",@progbits

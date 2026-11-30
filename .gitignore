@@ -1,0 +1,59 @@
+# JavaScript dependencies and generated output
+node_modules/
+coverage/
+build/
+
+# Python and notebooks
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# R and MATLAB session state
+.Rhistory
+.RData
+.Rproj.user/
+*.asv
+
+# Native build and local editor output
+*.o
+*.obj
+*.out
+.DS_Store
+Thumbs.db
+*.Zone.Identifier
+*_Zone.Identifier
+
+# Local configuration and database sidecars
+.env
+.env.*
+!.env.example
+*.db-journal
+*.db-shm
+*.db-wal
+question_data.local.db
+diskfile.bin
+
+# Local datasets extracted from the archived coursework inputs
+/Python/data-analysis/covid-19/Datasets/
+/Python/data-analysis/face-image-analysis/People/
+/Python/data-analysis/face-image-analysis/Test/
+/Python/data-analysis/face-image-analysis/People.zip
+/Python/data-analysis/face-image-analysis/Test.zip
+/Javascript/bth-health-platform/frontend/public/profil[0-9].jpg
+/Python/data-analysis/manga/Dataset/
+/Python/data-analysis/manhattan-and-olympics/Datasets/
+/Python/data-analysis/weather/dataset/
+/Python/machine-learning/movie-performance/dataset/
+/Python/machine-learning/spam-classification/dataset/
+/Python/machine-learning/wine-quality/dataset/
+/Python/deep-learning/cifar-100-benchmark/data/
+/Python/deep-learning/spacecraft-telemetry/data/
+/Python/software-testing/pickle-compatibility/OS_*_PYTHON_*.json
+/Python/software-testing/pickle-compatibility/comparison_report.html
+/Python/software-testing/pickle-compatibility/comparison_results.json
+/Python/games/sim-sims/pylint_report.txt
+/Python/games/sim-sims/test.log
+/Javascript/bth-health-platform/frontend/public/bild_[12].jpeg

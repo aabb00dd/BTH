@@ -29,3 +29,8 @@ This is a SQL scripts for managing a library database system. It includes table 
 - `FineAmount(leaseNum)`: Calculates overdue fines based on the lease duration.
 - `CountBorrowed(ISBN)`: Determines how many times a book has been borrowed.
 
+
+
+## Run the SQL
+
+Use the MySQL command-line client on a disposable database instance. Load [Library_tables.sql](Library_tables.sql) first, then execute sections of [Library_code.sql](Library_code.sql) in order. Some coursework statements mutate rows or create routines and triggers. Use a fresh fixture when repeating those examples.

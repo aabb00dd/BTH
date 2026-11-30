@@ -28,3 +28,8 @@ This project provides SQL scripts to manage an auction bidding system. It define
 - Defines a `FUNCTION` to compute revenue based on bid amounts:
   - 20% commission for bids under 1000 SEK.
   - 10% commission for bids 1000 SEK or more.
+
+
+## Run the SQL
+
+Use the MySQL command-line client on a disposable database instance. Load [Bid_tables.sql](Bid_tables.sql) first, then execute sections of [Bid_code.sql](Bid_code.sql) in order. Some coursework statements mutate rows or create routines and triggers. Use a fresh fixture when repeating those examples.

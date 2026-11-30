@@ -24,12 +24,12 @@ CREATE TABLE bidder (
 );
 
 INSERT INTO bidder (bidderNumber, name, address, credit) VALUES
-(0, 'Ada Asson', 'HemmaIHuset', 10000),
-(1, 'Beda Bsson', 'StuganVidVägen', 70000),
-(2, 'Ceasar Csson', 'Någonstans', 25000),
-(3, 'Dino Dsson', 'Where', 5000),
-(4, 'Eve Esson', 'Bråkmakaregatan', 200000),
-(5, 'Fabian Fsson', 'Here', 14000);
+(0, 'Bidder 1', 'Sample address 1', 10000),
+(1, 'Bidder 2', 'Sample address 2', 70000),
+(2, 'Bidder 3', 'Sample address 3', 25000),
+(3, 'Bidder 4', 'Sample address 4', 5000),
+(4, 'Bidder 5', 'Sample address 5', 200000),
+(5, 'Bidder 6', 'Sample address 6', 14000);
 
 DROP TABLE IF EXISTS bid;
 

@@ -1,1 +1,4 @@
 *.ipynb linguist-language=Python
+
+# Reports are binary documents.
+*.pdf binary

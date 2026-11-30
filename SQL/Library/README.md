@@ -31,6 +31,29 @@ This is a SQL scripts for managing a library database system. It includes table 
 
 
 
+## Schema and availability
+
+```mermaid
+erDiagram
+    STUDENT ||--o{ BOOK_LEASE : borrows
+    BOOK ||--o{ BOOK_LEASE : appears_in
+    STUDENT {
+        string StNum PK
+    }
+    BOOK {
+        string ISBN PK
+        int NumOfCopies
+    }
+    BOOK_LEASE {
+        int LeaseNumber PK
+        string StNum FK
+        string ISBN FK
+        date DateReturned
+    }
+```
+
+The `LeaseBook` procedure decrements available inventory and inserts the lease in one transaction. The return trigger increments availability when a return date is first recorded. Both scripts executed successfully on MySQL 8.4 with the bundled fixtures.
+
 ## Run the SQL
 
 Use the MySQL command-line client on a disposable database instance. Load [Library_tables.sql](Library_tables.sql) first, then execute sections of [Library_code.sql](Library_code.sql) in order. Some coursework statements mutate rows or create routines and triggers. Use a fresh fixture when repeating those examples.

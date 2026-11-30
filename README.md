@@ -1,16 +1,18 @@
 # BTH Engineering Coursework Portfolio
 
-University coursework from Blekinge Institute of Technology (BTH) spanning applied machine learning, statistical modeling, full-stack development, and systems programming. Projects include source code, notebooks, experiment reports, and runnable examples where the required data or hardware is available.
+MSc Engineering coursework in AI and Machine Learning at Blekinge Institute of Technology (BTH). The portfolio covers applied ML, data analysis, statistics, and software engineering. Project pages link to the implementation, evidence, and reproduction steps.
 
-## Featured engineering and ML projects
+## Featured projects
 
-| Project | What to look at | Technology |
+| Project | Stack | Evidence |
 | --- | --- | --- |
-| [Spacecraft telemetry anomaly detection](Python/deep-learning/spacecraft-telemetry/) | Detect anomalous sensor windows with LSTM autoencoders and compare reconstruction scores against a K-means baseline. | Python, PyTorch, scikit-learn |
-| [Red wine quality classification](Python/machine-learning/wine-quality/) | Compare Random Forest and SVM with fold-local preprocessing and SMOTE using an untouched holdout. | Python, scikit-learn, imbalanced-learn |
-| [CIFAR-100 image classification benchmark](Python/deep-learning/cifar-100-benchmark/) | Compare pretrained vision models and a custom CNN using the same split and model-selection protocol. | PyTorch, torchvision |
-| [BTH Health Platform](Javascript/bth-health-platform/) | Generate dosage-practice questions from templates, grade answers, and report course-level practice statistics. Includes a full-stack local setup and automated checks. | React, Express, SQLite, Jest |
-| [Bayesian CPI forecasting](R/bayesian-cpi-forecasting-argentina/) | Compare Bayesian trends and quantify forecast uncertainty using posterior predictive intervals. | R, brms, Stan |
+| [Spacecraft telemetry anomaly detection](Python/deep-learning/spacecraft-telemetry/) | PyTorch, scikit-learn | Two LSTM autoencoders and a K-means baseline. The original simple autoencoder achieved 0.867 ROC-AUC and 0.115 F1 on one channel. |
+| [Red wine quality classification](Python/machine-learning/wine-quality/) | scikit-learn, imbalanced-learn | A local rerun measured 70.3% holdout accuracy without SMOTE and 66.9% with it. Scaling and resampling are fit inside training folds. |
+| [CIFAR-100 benchmark](Python/deep-learning/cifar-100-benchmark/) | PyTorch, torchvision | Common splits for five architectures. EfficientNet-B0 reached 76.33% test accuracy in the original experiment. |
+| [BTH Health Platform](Javascript/bth-health-platform/) | React, Vite, Express, SQLite | A local app that generates and grades practice questions. Verification passed 149 backend tests, 2 frontend tests, and an API integration smoke check. |
+| [Bayesian CPI forecasting](R/bayesian-cpi-forecasting-argentina/) | R, brms, Stan | Linear and spline trends with posterior predictive diagnostics and a five-quarter uncertainty forecast. |
+
+[<img src="Python/machine-learning/wine-quality/docs/images/holdout-accuracy.png" alt="Red wine holdout accuracy was 70.3 percent without SMOTE and 66.9 percent with SMOTE on the same split" width="520">](Python/machine-learning/wine-quality/)
 
 ## Project directory
 
@@ -24,10 +26,8 @@ University coursework from Blekinge Institute of Technology (BTH) spanning appli
 | Robotics and signal processing | [JetBot vision and control](Python/robotics/), [LEGO EV3 projects](Python/ev3/), and [MATLAB signal-processing labs](Matlab/) covering sampling, spectra, convolution, and adaptive filters. |
 | Testing and software design | [Serialization compatibility and parser testing](Python/software-testing/) and [object-oriented game exercises](Python/games/). |
 
-## Engineering skills
+## Browse the portfolio
 
-- **Machine learning and statistics** · supervised modeling, transfer learning, anomaly detection, stratified evaluation, time-series diagnostics, and uncertainty estimation.
-- **Data workflows** · cleaning public datasets, feature engineering, SQL aggregation, visual analysis, and documenting reproducibility limits.
-- **Software engineering** · React and REST APIs, SQLite persistence, automated tests and CI, native compilation, memory management, and hardware integration.
+Projects stay in their language folders for stable build and notebook paths. The domain directory above groups related work across languages. Featured projects cover complete workflows or comparisons. The directory also includes focused labs and assignments.
 
-The featured projects include experiment design or an integrated software workflow. The directory also includes focused assignments and lab exercises. The repository includes both individual and team coursework. Project documents and reports retain the available attribution. Use the local setup instructions and review dataset-specific terms before reusing data or course materials.
+The [portfolio guide](docs/portfolio-guide.md) maps projects to technical skills, documents result provenance, and explains how to rebuild the plots. Project notebooks, reports, and credits identify individual and team coursework. The [reuse and attribution notes](docs/reuse-and-attribution.md) describe what to check before republishing coursework or datasets.

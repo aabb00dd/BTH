@@ -2,6 +2,26 @@
 
 A Flask coursework prototype for product search and stock aggregation. It groups duplicate inventory rows by product name, supports case-insensitive text search, and can match high-confidence image tags returned by an external service.
 
+## Local demonstration
+
+![The running inventory page shows grouped totals of five demo notebooks and eight demo pencils](docs/images/demo-stock-totals.png)
+
+The screenshot uses the built-in synthetic inventory and shows aggregation of duplicate product rows. Local checks covered the inventory page, stock totals, text search, and the missing image-service configuration response.
+
+## Request flow
+
+```mermaid
+flowchart LR
+    Browser["Browser form"] --> Flask["Flask route"]
+    Flask -->|Default| Seed["Synthetic demo inventory"]
+    Flask -->|When configured| Remote["Inventory JSON service"]
+    Flask -->|Optional image workflow| Tags["Image analysis and optional translation"]
+    Seed --> Aggregate["Filter and group by product name"]
+    Remote --> Aggregate
+    Tags --> Aggregate
+    Aggregate --> Page["Rendered result table"]
+```
+
 ```sh
 python -m pip install -r requirements.txt
 python -m flask --app app run

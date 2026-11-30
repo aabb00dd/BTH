@@ -47,6 +47,24 @@ K-Means was used as a simpler unsupervised baseline by flattening each sequence 
 
 ---
 
+## Evaluation pipeline
+
+```mermaid
+flowchart TD
+    Raw["Raw training timeline"] --> Split["Chronological split before windowing"]
+    Split --> Fit["Training segment: fit fill values and scaler"]
+    Split --> Val["Validation segment: apply fitted transforms"]
+    Test["Held-out timeline: apply fitted transforms"] --> Score
+    Fit --> Models["Window, then fit two LSTM autoencoders and K-means"]
+    Val --> Cutoff["Window and calibrate score thresholds"]
+    Models --> Cutoff
+    Models --> Score["Window and score held-out observations"]
+    Cutoff --> Report["Compare predictions with test anomaly labels"]
+    Score --> Report
+```
+
+The diagram describes the current notebook. The historical table below reports the thresholds and scores from the original coursework experiment.
+
 ## Models
 
 ### Simple LSTM Autoencoder
@@ -86,7 +104,7 @@ K-Means was used as a simpler unsupervised baseline by flattening each sequence 
 
 ---
 
-## Results
+## Original coursework results
 
 | Model | Threshold | Precision | Recall | F1-score | ROC-AUC |
 |---|---|---:|---:|---:|---:|

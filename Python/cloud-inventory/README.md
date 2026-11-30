@@ -30,3 +30,7 @@ python -m flask --app app run
 From this directory, open the printed local URL. The default inventory uses three synthetic rows and works offline. A configured inventory endpoint should return a JSON object with a `data` array of product objects containing `name` and `stock`.
 
 The [environment example](.env.example) lists optional upstream settings. Image search requires an image-analysis service and key. Translation is optional and requires a separate service and key. Configure those values in the process environment and use only image URLs suitable for sharing with the configured provider.
+
+## Tests
+
+From this directory, run `python -m unittest -v` after installing the requirements. The tests use demo records and mocked provider responses. They cover totals, case-insensitive search, URL and configuration errors, and malformed optional translations. The Cloud Inventory workflow runs these tests when the project changes.

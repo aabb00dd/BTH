@@ -35,9 +35,25 @@ Training used:
 
 ---
 
-## Results
+## Training and evaluation pipeline
 
-| Model | Test Accuracy | F1-score |
+```mermaid
+flowchart LR
+    Train["Official training images"] --> Split["Seeded 90/10 split"]
+    Split --> Fit["Training subset with augmentation"]
+    Split --> Val["Validation subset with evaluation transforms"]
+    Fit --> Models["Custom CNN and four pretrained backbones"]
+    Val --> Checkpoint["Select checkpoint by validation loss"]
+    Models --> Checkpoint
+    Checkpoint --> Test["Evaluate on official test split"]
+    Test --> Metrics["Accuracy and F1"]
+```
+
+## Original coursework results
+
+![Original CIFAR-100 test accuracy by model, led by EfficientNet-B0 at 76.33%](docs/images/historical-test-accuracy.png)
+
+| Model | Test accuracy | Macro F1 |
 |---|---:|---:|
 | Custom CNN | 55.58% | 0.5543 |
 | ResNet-50 | 74.09% | 0.7389 |

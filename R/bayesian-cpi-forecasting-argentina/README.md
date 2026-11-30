@@ -28,6 +28,10 @@ The raw CPI series is highly right-skewed and spans several orders of magnitude,
 
 ---
 
+![Observed quarterly Argentina CPI rises most sharply near the end of the series on a logarithmic vertical scale](docs/images/observed-cpi.png)
+
+This chart uses the bundled observations. The five-quarter forecasts and diagnostics are documented in the coursework report. The verification run parsed the R script. Model fitting requires a working Stan toolchain and the documented R packages.
+
 ## Methodology
 
 ### Preprocessing

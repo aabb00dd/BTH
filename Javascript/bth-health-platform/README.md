@@ -9,6 +9,48 @@ A team coursework application for Swedish-language medication dosage practice. S
 | [SQLite seed](backend/db/) | Example courses, units, question templates, and medicine reference values |
 | [Backend tests](unit_tests/backend/routes/README.md) | API contract checks and an isolated SQLite integration test |
 
+## Interface preview
+
+![The running Swedish sign-in page offers student, employee, and other-user options](docs/images/sign-in.png)
+
+Captured from the local production build before signing in. Student and instructor screens require the original Microsoft Entra configuration. The seeded-question integration check exercises the practice API independently.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["React student and instructor views"]
+    Entra["Microsoft Entra sign-in"]
+    Dev["Vite development proxy"]
+    API["Express API on loopback"]
+    SQLite[("Local SQLite copy")]
+    Seed["Bundled instructional seed"]
+    Browser <-->|Sign-in and browser account| Entra
+    Browser -->|Development API requests| Dev
+    Dev --> API
+    Browser -->|Same-origin production build| API
+    API -->|Questions, reference data and attempts| SQLite
+    Seed -->|First startup| SQLite
+```
+
+The sign-in flow controls navigation in the browser. The API checks local hosts and origins. See [deployment limits](#data-and-deployment-limits) for the requirements for a shared deployment.
+
+```mermaid
+sequenceDiagram
+    participant UI as Student view
+    participant API as Local Express API
+    participant DB as SQLite
+    UI->>API: Request a course practice block
+    API->>DB: Read templates and reference values
+    API-->>UI: Generated questions and signed practice tokens
+    UI->>API: Submit answer and practice token
+    API->>API: Verify token and grade value and unit
+    API->>DB: Record the attempt
+    API-->>UI: Return grading feedback
+```
+
+Local verification passed 149 backend tests and 2 frontend tests, ESLint, a Vite production build, and a smoke test that generated and graded a seeded question through the development proxy. The [CI workflow](../../.github/workflows/health-platform.yml) repeats tests, lint, and the build for platform changes.
+
 ## Local development
 
 Use Node.js 24 and run these commands from this directory.

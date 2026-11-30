@@ -1,16 +1,13 @@
 // frontend/src/App.js
 import React, { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import "./css/App.css";
+import "../css/App.css";
 
-import AddEditQuestion from "./code/AddEditQuestion";
-import RandomQuestion from "./code/RandomQuestion";
-import AboutUs from "./code/AboutUs";
-import DataOverview from "./code/DataOverview";
-import DataVis from "./code/DataVis";
-import MenuBar from "./code/MenuBar";
-import FooterMenuBar from "./code/FooterMenuBar";
-import Feedback from "./code/Feedback";
+import RandomQuestion from "./RandomQuestion";
+import AboutUs from "./AboutUs";
+import MenuBar from "./MenuBar";
+import StudentFooter from "./studentfooter";
+import Feedback from "./Feedback";
 
 function App() {
   const location = useLocation();
@@ -20,10 +17,9 @@ function App() {
   });
 
   useEffect(() => {
-    // Save that we're on the admin app
-    localStorage.setItem("lastPath", "/admin");
+    // Save that we're on the student app
+    localStorage.setItem("lastPath", "/student");
     
-    // Handle state from navigation (useLocation)
     if (location.state && location.state.activeTab) {
       setActiveTab(location.state.activeTab);
       localStorage.setItem("activeTab", location.state.activeTab);
@@ -37,16 +33,10 @@ function App() {
 
   const renderContent = () => {
     switch(activeTab) {
-      case "upload":
-        return <AddEditQuestion />;
       case "random":
         return <RandomQuestion />;
       case "aboutus":
         return <AboutUs />;
-      case "data":
-        return <DataOverview />;
-      case "stat":
-        return <DataVis />;
       case "feedback":
         return <Feedback />;
       case "home":
@@ -73,19 +63,7 @@ function App() {
                   <p>Fördjupa dina kunskaper inom området</p>
                 </div>
               </div>
-              <button className="start-button" onClick={(e) => {
-                e.preventDefault();
-                // Set localStorage directly (using exact same code as in FooterMenuBar.js)
-                localStorage.setItem('activeTab', 'random');
-                
-                // Dispatch a custom event that the parent component can listen for
-                window.dispatchEvent(new CustomEvent('tabChange', { 
-                  detail: { tab: 'random' } 
-                }));
-                
-                // Force a page reload - this seems to be necessary based on footer implementation
-                window.location.reload();
-              }}>
+              <button className="start-button" onClick={() => handleTabChange("random")}>
                 Börja Nu
               </button>
             </div>
@@ -96,13 +74,20 @@ function App() {
 
   return (
     <div className="App">
-      <MenuBar setActiveTab={handleTabChange} activeTab={activeTab} />
+      <MenuBar 
+        setActiveTab={handleTabChange} 
+        activeTab={activeTab} 
+        menuItems={[
+          { tab: "home", label: "Hem" },
+          { tab: "random", label: "Slumpmässig Fråga" }
+        ]}
+      />
       <div className="content">
         <div className="content-transition-wrapper">
           {renderContent()}
         </div>
       </div>
-      <FooterMenuBar />
+      <StudentFooter />
     </div>
   );
 }

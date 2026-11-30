@@ -3,25 +3,9 @@ import "../css/AboutUs.css";
 
 const TeamMemberCard = ({ member }) => (
   <div className="team-member-card">
-    <div className="member-image-container">
-      <div 
-        className={`member-image member-image-${member.id}`}
-        aria-label={`Photo of ${member.name}`}
-      />
-    </div>
     <div className="member-info">
       <h3>{member.name}</h3>
       <p className="member-role">{member.role}</p>
-      <div className="member-contact">
-        <p>
-          <span className="contact-icon">✉️</span> 
-          <a href={`mailto:${member.email}`} title={`Send email to ${member.name}`}>{member.email}</a>
-        </p>
-        <p>
-          <span className="contact-icon">📞</span> 
-          <a href={`tel:${member.phone.replace(/\s+/g, '')}`} title={`Call ${member.name}`}>{member.phone}</a>
-        </p>
-      </div>
     </div>
   </div>
 );
@@ -31,30 +15,22 @@ const AboutUs = () => {
     {
       id: 1,
       name: "Abdalrahman Mohammed",
-      role: "Projektledare/Frontend-utvecklare",
-      email: "abmm22@student.bth.se",
-      phone: "070-022 03 60"
+      role: "Projektledare/Frontend-utvecklare"
     },
     {
       id: 2,
       name: "Oscar Wiktorin",
-      role: "Backend-utvecklare/Systemarkitekt",
-      email: "osai20@student.bth.se",
-      phone: "070-770 09 54"
+      role: "Backend-utvecklare/Systemarkitekt"
     },
     {
       id: 3,
       name: "Elias Karlsson",
-      role: "Testare/Backend-utvecklare",
-      email: "elka22@student.bth.se",
-      phone: "070-589 64 81"
+      role: "Testare/Backend-utvecklare"
     },
     {
       id: 4,
       name: "Ali Reza Hussaini",
-      role: "Inloggning & Hosting Ansvarig",
-      email: "alhu22@student.bth.se",
-      phone: "073-957 80 52"
+      role: "Inloggning & Hosting Ansvarig"
     }
   ];
 

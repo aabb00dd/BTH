@@ -56,7 +56,7 @@ const DataVis = () => {
   // --- Fetch Global Date Range ---
   const fetchGlobalDateRange = async () => {
     try {
-      const res = await axios.get("http://localhost:5000/api/answer/history/aggregated");
+      const res = await axios.get("/api/answer/history/aggregated");
       if (res.data.success && res.data.aggregatedData.length > 0) {
         const dates = res.data.aggregatedData
           .map((item) => item.answer_date)
@@ -79,7 +79,7 @@ const DataVis = () => {
   // --- Fetch Questions, QTypes, Courses ---
   const fetchQuestions = async () => {
     try {
-      const res = await axios.get("http://localhost:5000/api/question/all");
+      const res = await axios.get("/api/question/all");
       if (res.data.success) {
         setQuestions(res.data.records);
       }
@@ -90,7 +90,7 @@ const DataVis = () => {
 
   const fetchQTypes = async () => {
     try {
-      const res = await axios.get("http://localhost:5000/api/qtype/all");
+      const res = await axios.get("/api/qtype/all");
       if (res.data.success) {
         setQTypes(res.data.records);
       }
@@ -101,7 +101,7 @@ const DataVis = () => {
 
   const fetchCourses = async () => {
     try {
-      const res = await axios.get("http://localhost:5000/api/course/all");
+      const res = await axios.get("/api/course/all");
       if (res.data.success) {
         setCourses(res.data.records);
       }
@@ -123,7 +123,7 @@ const DataVis = () => {
       if (selectedQuestion !== "all") params.question_id = selectedQuestion;
       if (selectedQType !== "all") params.question_type = selectedQType;
       if (selectedCourse !== "all") params.course = selectedCourse;
-      const res = await axios.get("http://localhost:5000/api/answer/history/aggregated", { params });
+      const res = await axios.get("/api/answer/history/aggregated", { params });
       if (res.data.success) {
         setAggData(res.data.aggregatedData);
       } else {

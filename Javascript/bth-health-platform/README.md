@@ -1,73 +1,50 @@
-# Medical Dosage Calculations – Project Overview
+# BTH Health Platform
 
-## tl;dr
-This is a **school project** developed as part of coursework at **Blekinge Institute of Technology (BTH)**.  
-It is a web application designed for **nursing students** to practice different types of medical dosage calculations, with support for dynamic questions, automatic answer validation, and basic statistics handling.
+A team coursework application for Swedish-language medication dosage practice. Students work through randomized question templates and receive feedback on values and units. The instructor interface manages courses, question types, medicines, and units and shows aggregate practice history. The application is intended for education.
 
----
+| Component | Purpose |
+| --- | --- |
+| [React frontend](frontend/) | Sign-in, student exercises, instructor views, and analytics |
+| [Express backend](backend/) | Question generation, answer grading, record management, and feedback |
+| [SQLite seed](backend/db/) | Example courses, units, question templates, and medicine reference values |
+| [Backend tests](unit_tests/backend/routes/README.md) | API contract checks and an isolated SQLite integration test |
 
-## Project Background
+## Local development
 
-This project was created for educational purposes within a university course.  
-The goal is to support learning and training in medical dosage calculations by providing an interactive, practice-oriented tool.
+Use Node.js 24 and run these commands from this directory.
 
-The application is **not intended for clinical use** and should only be used in an academic or learning context.
+```sh
+npm --prefix backend ci
+npm --prefix frontend ci
 
----
+# Backend terminal
+npm --prefix backend start
 
-## Folder Structure Overview
+# Frontend terminal
+HOST=127.0.0.1 npm --prefix frontend start
+```
 
-- **[`backend`](./backend/README.md)**  
-  Node.js server responsible for API endpoints, database operations, and dynamic question generation.
+Open `http://localhost:3000`. The development server proxies `/api` to Express on port 5000. To check the API and SQLite through that proxy, run `curl -fsS http://localhost:3000/api/unit/all`. The first backend launch copies the checked-in seed to an ignored local database. Use `BTH_DB_PATH` to select a different database.
 
-- **[`frontend`](./frontend/README.md)**  
-  React-based user interface for presenting questions, submitting answers, and giving feedback.
+Microsoft Entra sign-in requires a compatible account and an application registration with a redirect URI matching the frontend origin. Optional frontend overrides are listed in [the environment example](frontend/.env.example).
 
-- **[`docs`](./docs/README.md)**  
-  Automatically generated documentation (work in progress).
+## Verification
 
-- **[`unit_tests/backend`](./unit_tests/backend)**  
-  Unit and integration tests for backend logic, including validation and edge cases.
+```sh
+npm --prefix backend test -- --runInBand
+npm --prefix frontend run lint
+npm --prefix frontend test
+CI=true npm --prefix frontend run build
+```
 
-- **[`instructions_new_code`](./instructions_new_code)**  
-  Technical documentation and setup instructions for new backend contributions, including FASS integration.
+For a local single-server build, run the frontend build first, then start Express with `BTH_WEB_ROOT="$PWD/frontend/build" npm --prefix backend start`. Open the URL that matches your registered sign-in redirect. Express accepts only loopback binds and local API origins.
 
-- **[`notes`](./notes)**  
-  Design sketches, planning documents, and internal developer notes.
+## Data and deployment limits
 
-- **[`resuser`](./resuser/README.md)**  
-  External resources and supporting files.
+The seed contains instructional examples, medicine reference values, and no user accounts. Feedback and attempt history start empty. Keep real patient data and user submissions out of this project. The training UI can show worked answers. Signed practice tokens protect the grading payload from client edits and expire after two hours or a server restart.
 
----
+The React sign-in flow controls navigation. Public deployment requires server-side authentication and role authorization on administrative routes. Restrict the local prototype to a trusted machine or private development environment.
 
-## Known Issues / Limitations
+## Coursework team
 
-This project is still under development.  
-Some features may be incomplete, experimental, or subject to change as part of the learning process.
-
----
-
-## Git Workflow
-
-- `live`: Currently deployed version  
-- `deployment`: Tested and approved code ready for deployment  
-- `main`: Clean, stable version intended to be deployable  
-- `name`: Local development branch for an individual developer  
-
-Always branch from `main` unless a specific version is required.
-
-Pull requests for new features or changes should be made into the `main` branch for review.
-
-For detailed instructions on Git and GitHub usage in this project, see the  
-[Git Commands Guide](./notes/github/README.md).
-
----
-
-## Testing
-
-The project uses **Jest** for unit and integration testing of backend components.
-
-To run tests:
-
-```bash
-npm test
+The original application credits Abdalrahman Mohammed with project leadership and frontend development, Oscar Wiktorin with backend development and architecture, Elias Karlsson with testing and backend development, and Ali Reza Hussaini with sign-in and hosting. The credits are also shown in the application.

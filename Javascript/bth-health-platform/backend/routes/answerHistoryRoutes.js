@@ -1,23 +1,18 @@
 // backend/routes/answerHistoryRoutes.js
 const express = require("express");
 const router = express.Router();
-const sqlite3 = require("sqlite3").verbose();
-const path = require("path");
-const dbPath = path.resolve(__dirname, "../db/question_data.db");
-
-const db = new sqlite3.Database(dbPath, (err) => {
-  if (err) {
-    console.error("Error connecting to DB:", err.message);
-  } else {
-    console.log("Connected to SQLite DB in answerHistoryRoutes.");
-  }
-});
+const { db } = require("../db/initdatabase");
 
 // GET /api/answer/history/aggregated
 // Supports optional filters: question_id, question_type, course, start_date, end_date, aggregation
 router.get("/aggregated", (req, res) => {
   const { question_id, question_type, course, start_date, end_date, aggregation } = req.query;
   
+  const query = [question_id, question_type, course, start_date, end_date, aggregation];
+  if (query.some(value => value !== undefined && typeof value !== "string")) {
+    return res.status(400).json({ success: false, message: "Invalid history filter." });
+  }
+
   // Determine the date format based on the aggregation interval.
   let dateSelect;
   if (aggregation === "weekly") {
@@ -72,7 +67,8 @@ router.get("/aggregated", (req, res) => {
 
   db.all(sql, params, (err, rows) => {
     if (err) {
-      return res.status(500).json({ success: false, message: err.message });
+      console.error("Could not retrieve answer history:", err.message);
+      return res.status(500).json({ success: false, message: "Could not retrieve answer history." });
     }
     res.json({ success: true, aggregatedData: rows });
   });

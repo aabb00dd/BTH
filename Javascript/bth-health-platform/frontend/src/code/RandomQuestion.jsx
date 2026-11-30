@@ -1,6 +1,7 @@
 // frontend/src/RandomQuestion.js
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import axios from "axios";
+import { API_BASE_URL } from "./helpers/fetchHelpers";
 import "../css/RandomQuestion.css";
 
 // Custom hook for detecting iOS device
@@ -228,13 +229,12 @@ const RandomQuestion = () => {
   } = state;
 
   // Helper to update partial state
-  const update = (patch) =>
+  const update = useCallback((patch) =>
     setState((prev) => ({
       ...prev,
       ...patch,
-    }));
+    })), []);
 
-  const API_BASE = "http://localhost:5000/api";
   const fallbackImage = "https://placehold.co/600x400?text=Hint+Image";
 
   // Prepare course options for the dropdown with question counts
@@ -248,9 +248,10 @@ const RandomQuestion = () => {
   );
 
 
-  const fetchCourses = async () => {
+  useEffect(() => {
+    const fetchCourses = async () => {
     try {
-      const { data } = await axios.get(`${API_BASE}/course/all`);
+      const { data } = await axios.get(`${API_BASE_URL}/course/all`);
       const courseQuestionCounts = {};
       data.records.forEach(course => {
         courseQuestionCounts[course.course_code] = course.num_questions || 0;
@@ -262,13 +263,9 @@ const RandomQuestion = () => {
     } catch (err) {
       console.error("Error:", err);
     }
-  };
-
-
-  // Fetch courses on component mount
-  useEffect(() => {
+    };
     fetchCourses();
-  }, [API_BASE])
+  }, [update]);
 
 
   const fetchQuestionBlock = async (courseCode) => {
@@ -287,7 +284,7 @@ const RandomQuestion = () => {
         try {
           const count = Math.min(numQuestions, maxQuestions); // Ensure we don't request more than available
           const { data } = await axios.get(
-            `${API_BASE}/question/random?course_code=${courseCode}&count=${count}`
+            `${API_BASE_URL}/question/random?course_code=${courseCode}&count=${count}`
           );
           update({
             questions: data.success ? data.data : null,
@@ -316,14 +313,10 @@ const RandomQuestion = () => {
       checkAnswer: async (answer, question, attemptCount) => {
         try {
           const { data } = await axios.post(
-            `${API_BASE}/question/check-answer`,
+            `${API_BASE_URL}/question/check-answer`,
             {
-              question_id: question.id,
               answer,
-              correctAnswer: question.computed_answer,
-              correctUnit: question.answer_units,
-              formula: question.answer_formula,
-              course_code: selectedCourse, // NEW: Pass the selected course code
+              practice_token: question.practice_token,
             }
           );
           update({
@@ -344,7 +337,7 @@ const RandomQuestion = () => {
         }
       },
     }),
-    [API_BASE, selectedCourse, numQuestions, maxQuestions, courseQuestionCounts] // Add numQuestions, maxQuestions, and courseQuestionCounts to dependencies
+    [update]
   );
 
 

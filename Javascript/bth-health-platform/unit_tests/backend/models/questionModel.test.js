@@ -1,6 +1,6 @@
 const request = require("../../../backend/node_modules/supertest");
 const express = require("../../../backend/node_modules/express");
-const questionRoutes = require("questionsRoutes.js");
+const questionRoutes = require("./questionsRoutes");
 const { 
   addRecord, 
   getRecords, 
@@ -13,7 +13,10 @@ const app = express();
 app.use(express.json());
 app.use("/api", questionRoutes);
 
-jest.mock("../../../backend/models/questionModel");
+jest.mock("../../../backend/models/questionModel", () => ({
+  addRecord: jest.fn(), getRecords: jest.fn(), getRecordById: jest.fn(),
+  updateRecord: jest.fn(), deleteRecord: jest.fn()
+}));
 
 describe("API Routes for Question Database", () => {
   const sampleRecords = {

@@ -1,96 +1,24 @@
-# Backend – Läkemedels Hemsida
+# Express API
 
-This is the backend for **Läkemedels Hemsida**, a web application aimed at generating and managing medical and course-related questions. It supports dynamic variable-based question generation, robust API endpoints for CRUD operations, and an extensible SQLite-based data layer.
+The backend uses SQLite for question templates, course and unit reference data, feedback, and answer history. All HTTP routes are mounted under `/api`.
 
----
-
-## Folder Structure Overview
-
-- **[`database`](./db/README.md)** – SQLite3 database setup and utilities
-- **[`models`](./models/README.md)** – The database schema and definitions
-- **[`routes`](./routes/README.md)** – The API calls and documentation
-- **[`helpers`](./helpers/README.md)** – Helper modules for question generation, validation, and randomization
-- **`/components`** – Server-side components like `RandomQuestion` responsible for generating randomized question instances
-
----
-
-## Starting the Backend
-
-Install dependencies:
-```bash
-npm install
-```
-
-Start the server:
-```bash
+```sh
+npm ci
 npm start
+npm test -- --runInBand
 ```
 
----
+Run these commands from this directory with Node.js 24. This folder contains [environment variable defaults](.env.example). Export overrides in the shell or run `node --env-file=.env server.js` after creating a local `.env` file. The default database is an ignored copy of the bundled practice seed. Jest uses a separate in-memory database.
 
-## Key Features
+## API guide
 
-### Dynamic Question Generation
-- Variables in questions use the `%%variable%%` format
-- JSON-defined `variating_values` enable randomization of numeric and text inputs
-- Advanced rules via `condition` allow constraints between variables
+| Request | Purpose |
+| --- | --- |
+| `GET /api/course/all`, `GET /api/unit/all` | Read course and unit reference data |
+| `GET /api/question/random?course_code=CODE&count=1` | Generate a practice instance and return its signed `practice_token` |
+| `POST /api/question/check-answer` | Submit `answer` and `practice_token`, then record the grading outcome |
+| `POST /api/question/add` | Store a template with `course_codes`, an arithmetic formula, and JSON parameter definitions |
+| `GET /api/question/questions/:id`, `PUT /api/question/questions/:id` | Retrieve or edit a template |
+| `GET /api/answer/history/aggregated` | Return counts of correct and incorrect answers across time, with optional filters |
 
-### SQLite-Based Persistence
-- Includes schemas for:
-  - `units` (e.g., mg, ml)
-  - `course` (e.g., DV1683 – AI in Python)
-  - `medicine` (with strengths/doses in JSON)
-  - `qtype` (question types with performance tracking)
-  - `question_data` (main question bank)
-
-### RESTful API Endpoints
-- Fully documented routes for managing:
-  - Courses
-  - Medicines
-  - Units
-  - Question Types
-  - Questions
-
----
-
-## API Overview
-
-You can explore the full [API Documentation](./routes/README.md), but here are some highlights:
-
-- `GET /api/questions` – Fetch all questions
-- `POST /api/questions` – Create a new question
-- `GET /api/common/qtypes` – Fetch all question types
-- `GET /api/common/units` – Fetch all unit types
-- `POST /api/medicines` – Add a medicine
-- `POST /api/courses` – Add a course
-
-All endpoints return JSON responses.
-
----
-
-## Example Question Object
-
-```json
-{
-  "question": "Läkaren har ordinerat Morfin %%dosage%% mg x %%antal%% subcutant...",
-  "answer_unit_id": 3,
-  "answer_formula": "dosage / available_dose",
-  "variating_values": {
-    "dosage": [10, 15],
-    "antal": [1, 2, 3],
-    "available_dose": [10],
-    "condition": "dosage > available_dose"
-  },
-  "course_code": "KM1424",
-  "question_type_id": 2
-}
-```
-
-
-## Known Issues / Limitations
-
-Highlight current known rough edges:
-
-
-
-
+Practice formulas support arithmetic, named numeric variables, and indexed medicine fields. Lookup selectors accept only medicine names or IDs. Administrative API routes are for local coursework use. See the [project deployment notes](../README.md#data-and-deployment-limits).

@@ -1,5 +1,5 @@
 // frontend/src/DataOverview.js
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import "../css/DataOverview.css"; // Import the CSS file
 
 function DataOverview() {
@@ -48,7 +48,6 @@ function DataOverview() {
   const [formVisibleMedicines, setFormVisibleMedicines] = useState(false);
   const [formVisibleQtypes, setFormVisibleQtypes] = useState(false);
   const [formVisibleUnits, setFormVisibleUnits] = useState(false);
-  const [formVisibleFeedback, setFormVisibleFeedback] = useState(false);
   
   // Check if screen is mobile size
   useEffect(() => {
@@ -81,7 +80,7 @@ function DataOverview() {
   }, []);
 
   // Fetch data for the selected tab
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setIsLoading(true);
       if (activeSection === "courses") {
@@ -110,7 +109,7 @@ function DataOverview() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [activeSection]);
 
   // Fetch available question types (for the course dropdown menus)
   const fetchAvailableQtypes = async () => {
@@ -128,7 +127,7 @@ function DataOverview() {
 
   useEffect(() => {
     fetchData();
-  }, [activeSection]);
+  }, [fetchData]);
 
   // Fetch available question types once on mount.
   useEffect(() => {
@@ -282,7 +281,7 @@ function DataOverview() {
   };
 
   const handleEditMedicine = (medicine) => {
-    setEditingMedicine(medicine);
+    setEditingMedicine({ ...medicine, name: medicine.namn, styrkor_doser: medicine.variating_values || "{}" });
   };
 
   const handleUpdateMedicine = async (e) => {
@@ -527,19 +526,6 @@ function DataOverview() {
     }
   };
 
-  // Inline styles for table clarity.
-  const tableStyle = {
-    backgroundColor: "#fff",
-    opacity: 1,
-    borderCollapse: "collapse",
-    width: "100%"
-  };
-
-  const thTdStyle = {
-    border: "1px solid #ddd",
-    padding: "8px"
-  };
-
   // Render card views for mobile instead of tables
   const renderMobileCards = () => {
     if (activeSection === "courses") {
@@ -586,9 +572,9 @@ function DataOverview() {
       return (
         <div className="mobile-card-view">
           {medicines.map(med => {
-            let displayDosages = med.styrkor_doser;
+            let displayDosages = med.variating_values;
             try {
-              const parsed = JSON.parse(med.styrkor_doser);
+              const parsed = JSON.parse(med.variating_values);
               if (Array.isArray(parsed) && parsed.length > 0) {
                 displayDosages = parsed.join(", ");
               }
@@ -698,7 +684,6 @@ function DataOverview() {
   const toggleMedicineForm = () => setFormVisibleMedicines(!formVisibleMedicines);
   const toggleQtypeForm = () => setFormVisibleQtypes(!formVisibleQtypes);
   const toggleUnitForm = () => setFormVisibleUnits(!formVisibleUnits);
-  const toggleFeedbackForm = () => setFormVisibleFeedback(!formVisibleFeedback);
 
   return (
     <div className="data-overview" onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
@@ -964,9 +949,9 @@ function DataOverview() {
                     <tbody>
                       {medicines.map(med => {
                         // Try to parse the styrkor_doser for better display
-                        let displayDosages = med.styrkor_doser;
+                        let displayDosages = med.variating_values;
                         try {
-                          const parsed = JSON.parse(med.styrkor_doser);
+                          const parsed = JSON.parse(med.variating_values);
                           if (Array.isArray(parsed) && parsed.length > 0) {
                             displayDosages = parsed.join(", ");
                           }

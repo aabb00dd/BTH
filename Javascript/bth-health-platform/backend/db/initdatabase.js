@@ -1,17 +1,6 @@
 const sqlite3 = require("sqlite3").verbose();
-const path = require("path");
-const { 
-    initializeDatabase,
-    insertUnits, 
-    insertQtypes, 
-    insertCourses, 
-    insertMedicines, 
-    insertQuestions,
-    closeDatabase 
-} = require("./insertDatabase");
-
-// Path to the database file
-const dbPath = path.resolve(__dirname, "question_data.db");
+const getDatabasePath = require("./databasePath");
+const dbPath = getDatabasePath();
 const db = new sqlite3.Database(dbPath, (err) => {
     if (err) {
         console.error("Error connecting to the database:", err.message);
@@ -21,6 +10,8 @@ const db = new sqlite3.Database(dbPath, (err) => {
 });
 
 // Enable foreign key constraints
+db.configure("busyTimeout", 5000);
+db.serialize();
 db.run("PRAGMA foreign_keys = ON;");
 
 // Function to initialize or modify a single table

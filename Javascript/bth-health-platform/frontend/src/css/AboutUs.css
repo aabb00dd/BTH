@@ -13,7 +13,7 @@ html, body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background-image: url('../../public/bild_1.jpeg');
+  background-image: linear-gradient(135deg, #e4ecfc, #f8fafc);
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
@@ -84,56 +84,6 @@ html, body {
 
 .team-member-card:hover::after {
   transform: scaleX(1);
-}
-
-.member-image-container {
-  width: 100%;
-  height: 280px;
-  overflow: hidden;
-  position: relative;
-}
-
-/* Base member image styles */
-.member-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.6s ease;
-  background-size: cover;
-  background-position: top center;
-  position: relative;
-}
-
-.member-image::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(to bottom, rgba(0,0,0,0) 70%, rgba(39, 52, 105, 0.1));
-  z-index: 1;
-}
-
-/* Individual member images */
-.member-image-1 {
-  background-image: url('../../public/profil4.jpg');
-}
-
-.member-image-2 {
-  background-image: url('../../public/profil2.jpg');
-}
-
-.member-image-3 {
-  background-image: url('../../public/profil1.jpg');
-}
-
-.member-image-4 {
-  background-image: url('../../public/profil3.jpg');
-}
-
-.team-member-card:hover .member-image {
-  transform: scale(1.08);
 }
 
 .member-info {

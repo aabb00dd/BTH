@@ -1,7 +1,7 @@
 const sqlite3 = require("sqlite3").verbose();
-const path = require("path");
+const getDatabasePath = require("./databasePath");
 
-const dbPath = path.resolve(__dirname, "question_data.db");
+const dbPath = getDatabasePath();
 const db = new sqlite3.Database(dbPath, (err) => {
   if (err) {
     console.error("Failed to connect to the database:", err.message);

@@ -1,19 +1,3 @@
-// === Patch for mime ===
-const mime = require("mime");
-if (typeof mime.getType !== "function") {
-  mime.getType = mime.lookup;
-}
-
-// === Suppress SQLite connection log after tests are done ===
-const originalConsoleLog = console.log;
-console.log = (...args) => {
-  if (typeof args[0] === "string" && args[0].includes("Connected to the SQLite database.")) {
-    // Ignore this log to prevent async logging errors.
-    return;
-  }
-  originalConsoleLog(...args);
-};
-
 const request = require("../../../backend/node_modules/supertest");
 const express = require("../../../backend/node_modules/express");
 const router = require("../../../backend/routes/courseRoutes");
@@ -64,7 +48,7 @@ describe("POST /course/add", () => {
     const res = await request(app).post("/course/add").send({
       course_code: "123ABC",
       course_name: "Intro to Jest Testing",
-      question_types: "[1, 2]",
+      question_types: JSON.stringify(["Arithmetic", "Units"]),
     });
 
     expect(res.status).toBe(400);
@@ -79,22 +63,22 @@ describe("POST /course/add", () => {
   // 3) Invalid question_types 
   // (e.g., not a JSON array or includes non-existent IDs)
   // --------------------------------------------
-  it("should return 400 if question_types is invalid or includes non-existent qtype IDs", async () => {
-    // Mock getTable to simulate existing qtypes with IDs 1 and 2
-    getTable.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+  it("should return 400 if question_types is invalid or includes non-existent question types", async () => {
+    // Mock getTable to simulate existing qtypes with known names
+    getTable.mockResolvedValue([{ name: "Arithmetic" }, { name: "Units" }]);
 
-    // Provide an invalid question_types array [1,99] (99 does not exist)
+    // Provide a question type absent from SQLite
     const res = await request(app).post("/course/add").send({
       course_code: "CS1001",
       course_name: "Intro to Jest Testing",
-      question_types: JSON.stringify([1, 99]),
+      question_types: JSON.stringify(["Arithmetic", "Unknown"]),
     });
 
     expect(res.status).toBe(400);
     expect(res.body).toMatchObject({
       success: false,
       message:
-        "Invalid question_types format or contains non-existent qtype IDs.",
+        "Invalid question_types format or contains non-existent question types.",
     });
   });
 
@@ -104,7 +88,7 @@ describe("POST /course/add", () => {
   // --------------------------------------------
   it("should return 409 if the course_code is already in use", async () => {
     // Mock getTable to pass question_types validation
-    getTable.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+    getTable.mockResolvedValue([{ name: "Arithmetic" }, { name: "Units" }]);
     // Mock addRecord to throw 'UNIQUE constraint failed'
     addRecord.mockRejectedValue({
       message: "UNIQUE constraint failed: course.course_code",
@@ -113,7 +97,7 @@ describe("POST /course/add", () => {
     const res = await request(app).post("/course/add").send({
       course_code: "CS1001",
       course_name: "Intro to Jest Testing",
-      question_types: "[1, 2]",
+      question_types: JSON.stringify(["Arithmetic", "Units"]),
     });
 
     expect(res.status).toBe(409);
@@ -129,14 +113,14 @@ describe("POST /course/add", () => {
   // --------------------------------------------
   it("should return 201 if record is successfully added", async () => {
     // Mock getTable to pass question_types validation
-    getTable.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+    getTable.mockResolvedValue([{ name: "Arithmetic" }, { name: "Units" }]);
     // Mock addRecord to return an inserted id
     addRecord.mockResolvedValue({ id: 42 });
 
     const res = await request(app).post("/course/add").send({
       course_code: "CS1001",
       course_name: "Intro to Jest Testing",
-      question_types: "[1, 2]",
+      question_types: JSON.stringify(["Arithmetic", "Units"]),
     });
 
     expect(res.status).toBe(201);
@@ -153,14 +137,14 @@ describe("POST /course/add", () => {
   // --------------------------------------------
   it("should return 500 if an unexpected error occurs", async () => {
     // Mock getTable to pass question_types validation
-    getTable.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+    getTable.mockResolvedValue([{ name: "Arithmetic" }, { name: "Units" }]);
     // Simulate a generic DB error 
     addRecord.mockRejectedValue({ message: "Some database meltdown" });
 
     const res = await request(app).post("/course/add").send({
       course_code: "CS1001",
       course_name: "Intro to Jest Testing",
-      question_types: "[1, 2]",
+      question_types: JSON.stringify(["Arithmetic", "Units"]),
     });
 
     expect(res.status).toBe(500);

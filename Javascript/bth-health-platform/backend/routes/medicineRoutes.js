@@ -21,6 +21,9 @@ router.post("/add", async (req, res) => {
             let urlObj = new URL(fass_link.startsWith("http") ? fass_link : "https://" + fass_link);
             urlObj.protocol = "https:";
             urlObj.host = "www.fass.se";
+            urlObj.port = "";
+            urlObj.username = "";
+            urlObj.password = "";
             if (!urlObj.searchParams.has("userType")) {
                 urlObj.searchParams.append("userType", "0");
             } else {
@@ -45,10 +48,10 @@ router.post("/add", async (req, res) => {
         }
 
         // Insert into database (use "namn" to match your DB schema)
-        const result = await addRecord("medicine", ["namn", "fass_link", "styrkor_doser"], [name, fass_link, styrkor_doser]);
+        const result = await addRecord("medicine", ["namn", "fass_link", "variating_values"], [name, fass_link, styrkor_doser]);
         return res.status(201).json({ success: true, message: "Record successfully added", id: result.id });
     } catch (err) {
-        if (err.message.includes("UNIQUE constraint failed")) {
+        if (err.status === 409 || err.message.includes("UNIQUE constraint failed")) {
             return res.status(409).json({ success: false, message: "Medicine name must be unique. The provided value already exists." });
         }
         if (err.message.includes("FOREIGN KEY constraint failed")) {
@@ -105,6 +108,9 @@ router.put("/update/:id", async (req, res) => {
                 let urlObj = new URL(fass_link.startsWith("http") ? fass_link : "https://" + fass_link);
                 urlObj.protocol = "https:";
                 urlObj.host = "www.fass.se";
+                urlObj.port = "";
+                urlObj.username = "";
+                urlObj.password = "";
                 if (!urlObj.searchParams.has("userType")) {
                     urlObj.searchParams.append("userType", "0");
                 } else {
@@ -127,7 +133,7 @@ router.put("/update/:id", async (req, res) => {
             } catch (err) {
                 return res.status(400).json({ success: false, message: "styrkor_doser must be a valid JSON string" });
             }
-            updateData.styrkor_doser = styrkor_doser;
+            updateData.variating_values = styrkor_doser;
         }
 
         await updateRecord("medicine", req.params.id, updateData);

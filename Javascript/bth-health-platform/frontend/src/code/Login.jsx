@@ -49,10 +49,10 @@ async function switchMode(role) {
   const account = response.account;
   msalInstance.setActiveAccount(account);
   
-  const userEmail = account.username || account.userName;
+  const userEmail = (account.username || "").toLowerCase();
   
   // if useremail ends with student.bth.se
-  if (userEmail.endsWith("@bth.se") || userEmail.startsWith("alhu22")) {
+  if (userEmail.endsWith("@bth.se")) {
     console.log("User is an employee");
     window.location.href = "/admin";
   } else if (userEmail.endsWith("@student.bth.se")) {
